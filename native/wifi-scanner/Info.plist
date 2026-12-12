@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>app.wifiradar.scanner</string>
+  <key>CFBundleName</key>
+  <string>Wi-Fi Radar Scanner</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Wi-Fi Radar needs Location Services to read the names of nearby Wi-Fi networks.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Wi-Fi Radar needs Location Services to read the names of nearby Wi-Fi networks.</string>
+</dict>
+</plist>
