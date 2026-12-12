@@ -154,7 +154,9 @@ export type DeviceRole = 'this-mac' | 'router' | 'access-point'
 export type Presence = 'online' | 'idle' | 'offline'
 
 export interface Device {
-  mac: string
+  /** The hardware address when macOS reveals it, otherwise "ip:<address>". */
+  id: string
+  mac: string | null
   ip: string
   hostname: string | null
   nickname: string | null
@@ -166,10 +168,17 @@ export interface Device {
   lastSeen: number
 }
 
+export interface SweepStats {
+  checked: number
+  answered: number
+  arpEntries: number
+}
+
 export interface DeviceScanState {
   running: boolean
   lastAt: number | null
   error: string | null
+  stats: SweepStats | null
 }
 
 export interface AppState {

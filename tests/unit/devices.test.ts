@@ -89,3 +89,33 @@ describe('DeviceTracker', () => {
     expect(tracker.list().some((d) => d.mac === 'a8:6e:84:40:ea:0f')).toBe(false)
   })
 })
+
+describe('DeviceTracker without a neighbour table', () => {
+  const dirs2: string[] = []
+  afterEach(() => dirs2.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })))
+  const ctx = { iface: 'en0', ip: '192.168.100.15', netmask: '255.255.255.0', router: '192.168.100.1', bssids: new Set<string>() }
+
+  it('lists devices that answered by IP, then upgrades them to hardware addresses keeping the nickname', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'devices-'))
+    dirs2.push(dir)
+    const state = { arp: '' }
+    const sys: DeviceSystem = {
+      readArp: async () => state.arp,
+      pingOnce: async (ip) => ip === '192.168.100.1' || ip === '192.168.100.40',
+      lookupHostname: async () => null
+    }
+    const t = { now: 1000 }
+    const tracker = new DeviceTracker(sys, new JsonFile<StoredDevice[]>(join(dir, 'devices.json')), () => t.now)
+    await tracker.sweep(ctx)
+    const ids = tracker.list().map((d) => d.id).sort()
+    expect(ids).toEqual(['ip:192.168.100.1', 'ip:192.168.100.15', 'ip:192.168.100.40'])
+    expect(tracker.list().find((d) => d.ip === '192.168.100.1')).toMatchObject({ role: 'router', mac: null, presence: 'online' })
+
+    tracker.rename('ip:192.168.100.40', 'Tablet')
+    state.arp = '? (192.168.100.40) at 46:9e:a6:bd:68:d7 on en0 ifscope [ethernet]'
+    t.now = 2000
+    await tracker.sweep(ctx)
+    const tablet = tracker.list().find((d) => d.ip === '192.168.100.40')
+    expect(tablet).toMatchObject({ id: '46:9e:a6:bd:68:d7', nickname: 'Tablet', firstSeen: 1000 })
+  })
+})

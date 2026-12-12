@@ -51,7 +51,7 @@ function Row({ d, now, baselineAt }: { d: Device; now: number; baselineAt: numbe
   // Devices from the very first discovery aren't new to the network, only to the app.
   const isNew = now - d.firstSeen < DAY && d.firstSeen > baselineAt + 60_000 && d.role === null
   const save = () => {
-    void window.wifi.renameDevice(d.mac, draft)
+    void window.wifi.renameDevice(d.id, draft)
     setEditing(false)
   }
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -82,7 +82,7 @@ function Row({ d, now, baselineAt }: { d: Device; now: number; baselineAt: numbe
         {subtitle(d) && <small>{subtitle(d)}</small>}
       </div>
       <span className="mono">{d.ip}</span>
-      <span className="mono mute">{d.mac}</span>
+      <span className={d.mac ? 'mono mute' : 'mute'}>{d.mac ?? 'Hidden by macOS'}</span>
       <span className={`pres ${d.presence}`}>
         {d.presence === 'online' ? 'Online' : d.presence === 'idle' ? 'Idle' : `Seen ${ago(d.lastSeen, now)}`}
       </span>
@@ -102,7 +102,7 @@ function Row({ d, now, baselineAt }: { d: Device; now: number; baselineAt: numbe
           ✎
         </button>
         {d.presence === 'offline' && (
-          <button className="copy" aria-label={`Forget ${title(d)}`} title="Forget" onClick={() => void window.wifi.forgetDevice(d.mac)}>
+          <button className="copy" aria-label={`Forget ${title(d)}`} title="Forget" onClick={() => void window.wifi.forgetDevice(d.id)}>
             ✕
           </button>
         )}
@@ -128,7 +128,16 @@ export function DevicesTab({ state, now }: { state: AppState; now: number }) {
           <Hint text="Found by asking every address on your local network to reply, then reading your Mac's address table. Sleeping phones and devices that ignore pings can be missing. Nothing leaves your network." />
         </h3>
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {deviceScan.error ? <span className="err">{deviceScan.error}</span> : deviceScan.lastAt && `Checked ${ago(deviceScan.lastAt, now)} · every 5 min`}
+          {deviceScan.error ? (
+            <span className="err">{deviceScan.error}</span>
+          ) : (
+            deviceScan.lastAt && (
+              <span title={deviceScan.stats ? `${deviceScan.stats.arpEntries} entries in your Mac's address table` : undefined}>
+                {deviceScan.stats ? `${deviceScan.stats.answered} of ${deviceScan.stats.checked} addresses answered · ` : ''}
+                Checked {ago(deviceScan.lastAt, now)}
+              </span>
+            )
+          )}
           {offline > 0 && (
             <span className="chips" style={{ margin: 0 }}>
               <button aria-pressed={showOffline} onClick={() => setShowOffline(!showOffline)}>
@@ -159,9 +168,14 @@ export function DevicesTab({ state, now }: { state: AppState; now: number }) {
             <span />
           </li>
           {shown.map((d) => (
-            <Row key={d.mac} d={d} now={now} baselineAt={baselineAt} />
+            <Row key={d.id} d={d} now={now} baselineAt={baselineAt} />
           ))}
         </ul>
+      )}
+      {deviceScan.stats?.arpEntries === 0 && !firstScan && (
+        <p className="note">
+          macOS isn’t letting Wi-Fi Radar read hardware addresses, so devices are matched by IP address. Devices that don’t answer pings, like sleeping phones, may not appear until they wake.
+        </p>
       )}
       <p className="note">
         Idle means the device is still registered but didn't answer, which is normal for sleeping phones. Private addresses are randomised by phones and laptops, so the maker can't be read from them. Click ✎ to name a device.

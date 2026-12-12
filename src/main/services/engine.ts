@@ -126,7 +126,7 @@ export class Engine extends EventEmitter {
       survey: this.stores.survey.readArray<SurveySpot>(),
       settings: sanitizeSettings(DEFAULT_SETTINGS, this.stores.settings.read(DEFAULT_SETTINGS)),
       devices: [],
-      deviceScan: { running: false, lastAt: null, error: null },
+      deviceScan: { running: false, lastAt: null, error: null, stats: null },
       error: null
     }
     this.devices = new DeviceTracker(this.sys, new JsonFile<StoredDevice[]>(join(dir, 'devices.json')), this.now)
@@ -306,7 +306,7 @@ export class Engine extends EventEmitter {
         bssids: new Set(this.state.networks.flatMap((n) => (n.bssid ? [n.bssid.toLowerCase()] : [])))
       })
       this.addEvents(events)
-      this.state.deviceScan = { running: false, lastAt: this.now(), error: null }
+      this.state.deviceScan = { running: false, lastAt: this.now(), error: null, stats: this.devices.stats }
     } catch (err) {
       this.state.deviceScan = { ...this.state.deviceScan, running: false, error: (err as Error).message }
     }

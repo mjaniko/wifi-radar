@@ -1,4 +1,4 @@
-import type { AppEvent, Device, DeviceRole } from '../../shared/types'
+import type { AppEvent, Device, DeviceRole, SweepStats } from '../../shared/types'
 import type { JsonFile } from './store'
 
 export interface ArpEntry {
@@ -66,7 +66,8 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
 }
 
 export interface StoredDevice {
-  mac: string
+  id: string
+  mac: string | null
   ip: string
   hostname: string | null
   hostnameAt: number
@@ -100,6 +101,7 @@ export class DeviceTracker {
   private baseline: boolean
   private lastSweepAt = 0
   private ctx: SweepContext | null = null
+  stats: SweepStats | null = null
 
   constructor(
     private readonly sys: DeviceSystem,
@@ -107,7 +109,10 @@ export class DeviceTracker {
     private readonly now: () => number
   ) {
     const now0 = now()
-    for (const d of store.readArray<StoredDevice>()) if (now0 - d.lastSeen < KEEP_MS) this.devices.set(d.mac, d)
+    for (const raw of store.readArray<StoredDevice>()) {
+      const d = { ...raw, id: raw.id ?? raw.mac ?? '' }
+      if (d.id && now0 - d.lastSeen < KEEP_MS) this.devices.set(d.id, d)
+    }
     // With nothing remembered, the first sweep only learns what is already there.
     this.baseline = this.devices.size === 0
   }
@@ -122,13 +127,20 @@ export class DeviceTracker {
     const events: AppEvent[] = []
     const fresh: StoredDevice[] = []
 
-    for (const { ip, mac } of parseArp(await this.sys.readArp(), ctx.iface)) {
-      const prev = this.devices.get(mac)
+    const arp = parseArp(await this.sys.readArp(), ctx.iface)
+    this.stats = { checked: hosts.length, answered: replied.size, arpEntries: arp.length }
+    // macOS can hide the neighbour table from an app; then devices are known by IP alone.
+    const entries: { ip: string; mac: string | null }[] = arp.length ? arp : [...replied, ctx.ip].map((ip) => ({ ip, mac: null }))
+    for (const { ip, mac } of entries) {
+      const id = mac ?? `ip:${ip}`
+      const byIp = mac ? this.devices.get(`ip:${ip}`) : undefined
+      if (byIp) this.devices.delete(byIp.id)
+      const prev = this.devices.get(id) ?? (byIp && { ...byIp, id, mac })
       const answered = replied.has(ip) || ip === ctx.ip
       const d: StoredDevice = prev
         ? { ...prev, ip, lastSeen: now, lastReplyAt: answered ? now : prev.lastReplyAt }
-        : { mac, ip, hostname: null, hostnameAt: 0, nickname: null, firstSeen: now, lastSeen: now, lastReplyAt: answered ? now : 0 }
-      this.devices.set(mac, d)
+        : { id, mac, ip, hostname: null, hostnameAt: 0, nickname: null, firstSeen: now, lastSeen: now, lastReplyAt: answered ? now : 0 }
+      this.devices.set(id, d)
       if (!prev) fresh.push(d)
     }
 
@@ -141,7 +153,7 @@ export class DeviceTracker {
     if (!this.baseline) {
       for (const d of fresh) {
         if (d.ip === ctx.ip) continue
-        events.push({ at: now, kind: 'new-device', text: `New device joined: ${d.hostname ?? d.ip} (${d.mac})`, warn: false, ref: d.mac })
+        events.push({ at: now, kind: 'new-device', text: `New device joined: ${d.hostname ?? d.ip}${d.mac ? ` (${d.mac})` : ''}`, warn: false, ref: d.id })
       }
     }
     this.baseline = false
@@ -150,34 +162,35 @@ export class DeviceTracker {
     return events
   }
 
-  rename(mac: string, nickname: string): void {
-    const d = this.devices.get(mac)
+  rename(id: string, nickname: string): void {
+    const d = this.devices.get(id)
     if (!d) return
     d.nickname = nickname.trim().slice(0, 40) || null
     this.save()
   }
 
-  forget(mac: string): void {
-    this.devices.delete(mac)
+  forget(id: string): void {
+    this.devices.delete(id)
     this.save()
   }
 
   list(): Device[] {
     const ctx = this.ctx
     const role = (d: StoredDevice): DeviceRole | null =>
-      d.ip === ctx?.ip ? 'this-mac' : d.ip === ctx?.router ? 'router' : ctx?.bssids.has(d.mac) ? 'access-point' : null
+      d.ip === ctx?.ip ? 'this-mac' : d.ip === ctx?.router ? 'router' : d.mac && ctx?.bssids.has(d.mac) ? 'access-point' : null
     const order = { router: 0, 'access-point': 1, 'this-mac': 2 } as const
     const presence = (d: StoredDevice): Device['presence'] =>
       d.lastSeen !== this.lastSweepAt ? 'offline' : d.lastReplyAt === this.lastSweepAt ? 'online' : 'idle'
     const rank = { online: 0, idle: 1, offline: 2 } as const
     return [...this.devices.values()]
       .map((d): Device => ({
+        id: d.id,
         mac: d.mac,
         ip: d.ip,
         hostname: d.hostname,
         nickname: d.nickname,
         role: role(d),
-        privateAddress: isPrivateMac(d.mac),
+        privateAddress: d.mac !== null && isPrivateMac(d.mac),
         presence: presence(d),
         firstSeen: d.firstSeen,
         lastSeen: d.lastSeen
