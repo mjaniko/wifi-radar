@@ -1,14 +1,18 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, session } from 'electron'
+import { app, BrowserWindow, Notification, session } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { UiCommand } from '../shared/types'
 import { registerIpc } from './ipc'
+import { installAppMenu } from './menu'
+import { AlertPolicy, type Alert } from './notifications/alerts'
 import { Engine } from './services/engine'
 import { HelperClient } from './services/helper'
 import { MockSource, mockSystem } from './services/mock'
 import * as system from './services/system'
+import { MenuBar } from './tray/tray'
 
+const PRELOAD = join(__dirname, '../preload/index.js')
 let mainWindow: BrowserWindow | null = null
 let quitting = false
 
@@ -43,7 +47,7 @@ function showMain(command?: UiCommand): BrowserWindow {
       titleBarStyle: 'hiddenInset',
       backgroundColor: '#151a21',
       show: false,
-      webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
+      webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true }
     })
     mainWindow.once('ready-to-show', () => mainWindow?.show())
     // Closing hides the window; the app keeps running in the menu bar.
@@ -58,8 +62,9 @@ function showMain(command?: UiCommand): BrowserWindow {
     mainWindow.focus()
   }
   if (command) {
-    const send = () => mainWindow?.webContents.send(IPC.command, command)
-    if (mainWindow.webContents.isLoading()) mainWindow.webContents.once('did-finish-load', send)
+    const win = mainWindow
+    const send = () => win.webContents.send(IPC.command, command)
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send)
     else send()
   }
   return mainWindow
@@ -71,10 +76,37 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'geolocation')
 
   const engine = createEngine()
-  registerIpc(engine, {
-    openMain: () => showMain(),
-    openSettings: () => showMain('open-settings'),
+  const actions = {
+    openMain: () => {
+      menuBar.hide()
+      showMain()
+    },
+    openSettings: () => {
+      menuBar.hide()
+      showMain('open-settings')
+    },
+    runSpeedTest: () => {
+      showMain('show-speed')
+      void engine.runSpeedTest()
+    },
+    scanNow: () => void engine.scanNow(),
     quit: () => app.quit()
+  }
+  const menuBar = new MenuBar((win) => loadPage(win, 'menubar'), PRELOAD, actions)
+  installAppMenu(actions)
+  registerIpc(engine, actions)
+
+  const alerts = new AlertPolicy()
+  const notify = (alert: Alert | null) => {
+    if (!alert || !engine.state.settings.notifications || !Notification.isSupported()) return
+    const n = new Notification({ title: alert.title, body: alert.body })
+    n.on('click', () => showMain())
+    n.show()
+  }
+  engine.on('app-event', (e) => notify(alerts.onEvent(e)))
+  engine.on('state', (state) => {
+    menuBar.update(state)
+    notify(alerts.onConnection(state.connection, Date.now()))
   })
   engine.start()
   const win = showMain()
@@ -82,10 +114,12 @@ void app.whenReady().then(() => {
   // Dev aid: WIFI_RADAR_SCREENSHOT=/path.png captures the window after it settles, then quits.
   const shot = process.env.WIFI_RADAR_SCREENSHOT
   if (shot) {
+    const target = process.env.WIFI_RADAR_SCREENSHOT_PAGE === 'menubar' ? new BrowserWindow({ width: 340, height: 470, frame: false, backgroundColor: '#1b222b', webPreferences: { preload: PRELOAD, sandbox: true } }) : win
+    if (target !== win) loadPage(target, 'menubar')
     const tab = process.env.WIFI_RADAR_SCREENSHOT_TAB
     if (tab) win.webContents.once('did-finish-load', () => void win.webContents.executeJavaScript(`setTimeout(() => document.getElementById(${JSON.stringify('tab-' + tab)})?.click(), 500)`))
     setTimeout(async () => {
-      writeFileSync(shot, (await win.webContents.capturePage()).toPNG())
+      writeFileSync(shot, (await target.webContents.capturePage()).toPNG())
       app.quit()
     }, Number(process.env.WIFI_RADAR_SCREENSHOT_DELAY ?? 7000))
   }
@@ -94,5 +128,6 @@ void app.whenReady().then(() => {
   app.on('before-quit', () => {
     quitting = true
     engine.stop()
+    menuBar.destroy()
   })
 })

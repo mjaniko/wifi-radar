@@ -10,7 +10,8 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'src/renderer/index.html')
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          menubar: resolve(__dirname, 'src/renderer/menubar.html')
         }
       }
     }
