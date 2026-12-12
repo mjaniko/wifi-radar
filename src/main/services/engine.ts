@@ -116,7 +116,7 @@ export class Engine extends EventEmitter {
       throughput: { rxBps: 0, txBps: 0 },
       ping: { routerMs: null, internetMs: null },
       lastScanAt: null,
-      speed: { last: speedHistory[0] ?? null, history: speedHistory.slice(0, 20), running: false, phase: null, error: null },
+      speed: { last: speedHistory[0] ?? null, history: speedHistory.slice(0, 20), running: false, startedAt: null, phase: null, error: null },
       signal: this.stores.signal.load(now).filter((s) => now - s.at <= SIGNAL_WINDOW_MS),
       events: this.stores.events.load(now).sort((a, b) => b.at - a.at).slice(0, MAX_EVENTS),
       survey: this.stores.survey.readArray<SurveySpot>(),
@@ -158,15 +158,15 @@ export class Engine extends EventEmitter {
 
   async runSpeedTest(): Promise<void> {
     if (this.state.speed.running) return
-    this.state.speed = { ...this.state.speed, running: true, phase: 'Measuring download and upload…', error: null }
+    this.state.speed = { ...this.state.speed, running: true, startedAt: this.now(), phase: 'Measuring download and upload…', error: null }
     this.queueEmit()
     try {
       const result = await this.sys.runNetworkQuality()
       this.stores.speed.append(result)
-      this.state.speed = { last: result, history: [result, ...this.state.speed.history].slice(0, 20), running: false, phase: null, error: null }
+      this.state.speed = { last: result, history: [result, ...this.state.speed.history].slice(0, 20), running: false, startedAt: null, phase: null, error: null }
       this.addEvents([{ at: result.at, kind: 'speed-test', text: `Speed test: ${Math.round(result.downMbps)} ↓ / ${Math.round(result.upMbps)} ↑ Mbps`, warn: false }])
     } catch (err) {
-      this.state.speed = { ...this.state.speed, running: false, phase: null, error: (err as Error).message }
+      this.state.speed = { ...this.state.speed, running: false, startedAt: null, phase: null, error: (err as Error).message }
     }
     this.queueEmit()
   }

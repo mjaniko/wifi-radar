@@ -103,6 +103,7 @@ export interface SpeedState {
   last: SpeedResult | null
   history: SpeedResult[]
   running: boolean
+  startedAt: number | null
   phase: string | null
   error: string | null
 }

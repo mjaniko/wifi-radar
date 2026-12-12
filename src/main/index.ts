@@ -82,6 +82,8 @@ void app.whenReady().then(() => {
   // Dev aid: WIFI_RADAR_SCREENSHOT=/path.png captures the window after it settles, then quits.
   const shot = process.env.WIFI_RADAR_SCREENSHOT
   if (shot) {
+    const tab = process.env.WIFI_RADAR_SCREENSHOT_TAB
+    if (tab) win.webContents.once('did-finish-load', () => void win.webContents.executeJavaScript(`setTimeout(() => document.getElementById(${JSON.stringify('tab-' + tab)})?.click(), 500)`))
     setTimeout(async () => {
       writeFileSync(shot, (await win.webContents.capturePage()).toPNG())
       app.quit()
