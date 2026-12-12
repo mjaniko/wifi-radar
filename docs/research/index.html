@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wi-Fi Radar UX research</title>
+<meta name="claude:search" content="UX/UI research and design-style options for the Wi-Fi Radar macOS app. It summarises what comparable Wi-Fi and network apps do well, current macOS design guidance, an audit of the app's screens, a prioritised improvement roadmap and three visual directions shown as small mock-ups to choose from. Resembles a design review or product research brief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1318;--card:#171d25;--card2:#1d2530;--line:#29323d;--ink:#e8edf2;--mute:#93a0ad;--accent:#60a5fa;--ok:#4ade80;--warn:#facc15}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{margin:0;line-height:1.15}
+h1{font-size:clamp(32px,4.4vw,48px);font-weight:700;letter-spacing:-.01em;max-width:24ch}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:650;margin-bottom:14px}
+h3{font-size:17px}
+p{margin:0 0 10px;max-width:72ch}
+a{color:var(--accent)}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(4vw,16px)}
+.alt{background:#131820}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);font-size:17px;margin-top:12px}
+.note{color:var(--mute);font-size:13px}
+nav.scroll{position:sticky;top:0;z-index:5;display:flex;gap:18px;padding:12px max(4vw,16px);background:rgba(15,19,24,.92);backdrop-filter:blur(8px);border-block:1px solid var(--line);overflow-x:auto;font-size:15px}
+nav a{color:var(--mute);text-decoration:none;white-space:nowrap}nav a:hover{color:var(--ink)}
+.ask{margin-top:18px;padding:14px 16px;border-radius:12px;border:1px solid #6b5a16;background:#241f12;max-width:760px}
+.ask b{color:var(--warn)}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px}
+.cards > div{background:var(--card);padding:16px 18px}
+.cards h3{margin-bottom:6px}
+.cards p{color:var(--mute);font-size:15px;margin:0}
+.cards .src{display:block;margin-top:8px;font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--mute);margin-right:6px}
+
+.audit{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.audit div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.audit h3{display:flex;justify-content:space-between;gap:10px}
+.audit h3 span{font-size:12px;font-weight:600;color:var(--mute)}
+.audit ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:15px}
+.audit li{margin-bottom:4px}
+
+.road{display:flex;flex-direction:column;gap:2px}
+.phase{display:grid;grid-template-columns:12em minmax(0,1fr);gap:18px;background:var(--card);padding:16px 18px}
+@media(max-width:760px){.phase{grid-template-columns:minmax(0,1fr)}}
+.phase h3 span{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-top:4px}
+.phase ol{margin:0;padding-left:20px}
+.phase li{margin-bottom:8px}
+.phase li small{display:block;color:var(--mute);font-size:13px}
+.imp{font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;margin-left:6px}
+.imp.h{background:#1f3a2a;color:var(--ok)}.imp.m{background:#3a3317;color:var(--warn)}
+
+.dirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+.dir{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.dir .body{padding:14px 16px}
+.dir h3{margin-bottom:4px}
+.dir p{color:var(--mute);font-size:15px}
+.sw{display:flex;gap:6px;margin:10px 0}
+.sw i{flex:1;height:26px;border-radius:6px}
+.dir dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:4px 12px;font-size:14px;margin:8px 0 0}
+.dir dt{color:var(--mute)}.dir dd{margin:0}
+.rec{outline:2px solid var(--warn);outline-offset:-2px}
+.rec .flag{display:inline-block;margin-left:8px;font-size:12px;font-weight:600;color:var(--warn)}
+
+/* mini mock-ups */
+.mock{height:250px;display:grid;grid-template-columns:96px minmax(0,1fr);font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif}
+.mock .side{padding:12px 8px;display:flex;flex-direction:column;gap:4px;font-size:12px}
+.mock .side span{padding:5px 8px;border-radius:6px}
+.mock .main{padding:12px;display:flex;flex-direction:column;gap:10px}
+.mock .head{border-radius:10px;padding:10px 12px}
+.mock .head b{font-size:15px;display:block}
+.mock .head small{font-size:11px;opacity:.7}
+.mock .vals{display:flex;gap:16px;margin-top:6px}
+.mock .vals div{font-size:20px;font-weight:700}
+.mock .vals em{font-style:normal;font-size:10px;font-weight:500;opacity:.7;margin-left:3px}
+.mock .bar{height:10px;border-radius:5px;position:relative}
+.mock .bar i{position:absolute;top:-3px;width:3px;height:16px;border-radius:2px}
+.mock .line{font-size:12px}
+
+.m-a{background:#1e1e1f;color:#f5f5f7}
+.m-a .side{background:linear-gradient(180deg,rgba(60,62,70,.75),rgba(40,42,48,.75));backdrop-filter:blur(10px);color:#d0d0d6}
+.m-a .side .on{background:#0a84ff;color:#fff}
+.m-a .head{background:#2a2a2c}
+.m-a .bar{background:linear-gradient(90deg,#ff453a,#ff9f0a 45%,#30d158)}
+.m-a .bar i{left:78%;background:#fff}
+.m-a .line{color:#30d158}
+
+.m-b{background:#1c1c1e;color:#e5e5ea}
+.m-b .side{background:#151517;color:#8e8e93;border-right:1px solid #2c2c2e}
+.m-b .side .on{color:#64d2ff;background:#202a30}
+.m-b .head{background:#2c2c2e;border:1px solid #3a3a3c}
+.m-b .vals div{font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:500;color:#64d2ff}
+.m-b .bar{background:linear-gradient(90deg,#123540,#1d6a80 50%,#64d2ff)}
+.m-b .bar i{left:78%;background:#fff}
+.m-b .line{color:#ffb340}
+
+.m-c{background:#0b1020;color:#eef2ff}
+.m-c .side{background:#0f1730;color:#9aa6d6}
+.m-c .side .on{background:#21918c;color:#fff}
+.m-c .head{background:#141d3a;border-radius:16px}
+.m-c .head b{font-size:17px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,sans-serif}
+.m-c .bar{background:linear-gradient(90deg,#440154,#3b528b 30%,#21918c 60%,#5ec962 80%,#fde725)}
+.m-c .bar i{left:78%;background:#fff}
+.m-c .line{color:#fde725}
+
+.src-list{columns:2 360px;column-gap:28px;font-size:14px;padding-left:18px;color:var(--mute)}
+.src-list li{margin-bottom:6px;break-inside:avoid}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Make Wi-Fi Radar feel native and explain itself</h1>
+<p class="lede">Research into comparable apps, Apple’s current macOS design guidance and charting accessibility, plus an audit of every screen in the feature tour. Three changes come out on top: guide people through the Location and Local Network permissions, open with one plain-language summary, and move to a colour scheme that works for colour-blind users. Below are a prioritised roadmap and three visual directions to choose from.</p>
+<div class="ask"><b>Your call:</b> pick a design direction (A, B or C, or a mix) and which roadmap phase to start with. I recommend A for the window chrome with B’s single-hue signal colours, starting with Phase 1.</div>
+</div></header>
+
+<nav class="scroll"><a href="#peers">What peers do</a><a href="#apple">Apple guidance</a><a href="#audit">Audit of our screens</a><a href="#roadmap">Roadmap</a><a href="#directions">Design directions</a><a href="#sources">Sources</a></nav>
+
+<section class="band" id="peers"><div class="wrap">
+<h2>Peers win by explaining things, not by showing more data</h2>
+<div class="cards" id="peerCards"></div>
+<p class="note" style="margin-top:12px">Mostly from vendor pages, App Store listings and user reviews; few independent hands-on reviews were found.</p>
+</div></section>
+
+<section class="band alt" id="apple"><div class="wrap">
+<h2>Apple’s current guidance points to a sidebar, quiet glass and colour-independent status</h2>
+<div class="cards" id="appleCards"></div>
+<p class="note" style="margin-top:12px">Electron has window vibrancy but no first-party Liquid Glass API; a community package exists and is unverified. SF Symbols licensing for a non-native app needs checking before use.</p>
+</div></section>
+
+<section class="band" id="audit"><div class="wrap">
+<h2>Our screens: strong data, weak guidance</h2>
+<p class="lede" style="margin-top:0;margin-bottom:16px">My audit of the screenshots in the feature tour, by screen.</p>
+<div class="audit" id="auditCards"></div>
+</div></section>
+
+<section class="band alt" id="roadmap"><div class="wrap">
+<h2>Three phases, quick wins first</h2>
+<div class="road" id="road"></div>
+</div></section>
+
+<section class="band" id="directions"><div class="wrap">
+<h2>Three directions for the look</h2>
+<p class="lede" style="margin-top:0;margin-bottom:16px">Each mock-up shows the same thing: navigation, the connected-network card and a signal bar from weak to strong with your position marked.</p>
+<div class="dirs" id="dirs"></div>
+</div></section>
+
+<section class="band alt" id="sources"><div class="wrap">
+<h2>Sources</h2>
+<ol class="src-list" id="srcs"></ol>
+</div></section>
+
+<script>
+{
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+const link = (u) => `<a class="src" href="${esc(u)}">${esc(new URL(u).hostname.replace('www.', ''))}</a>`
+
+const peers = [
+  ['WiFi Explorer', 'Lets people pick % or dBm, and its FAQ explains why Location is needed and promises location is never stored. Strong on graphs, weak on plain verdicts.', 'https://docs.intuitibits.com/wifiexplorer/frequently-asked-questions'],
+  ['NetSpot', 'Separates live inspection from floor-plan surveys. Its heatmaps use red for strong signal, the opposite of the usual meaning, which is a lesson in keeping colour consistent.', 'https://www.netspotapp.com/help/netspot-wifi-heatmaps/'],
+  ['iStat Menus 7', 'The reference for a menu bar network readout: history graphs, bandwidth, top apps by usage and a connectivity indicator.', 'https://www.macrumors.com/2024/07/31/istat-menus-7-0-brings-new-features'],
+  ['CleanMyMac', 'Puts security status first and translates speed into what you can comfortably do, not just Mbps.', 'https://macpaw.com/support/cleanmymac/knowledgebase/network-monitoring'],
+  ['Wireless Diagnostics', 'Apple’s own scan suggests a best channel, but users distrust it because it never says what the suggestion is based on.', 'https://discussions.apple.com/thread/7109209'],
+  ['Fing', 'Identifies devices by combining many signals (Bonjour, DHCP, UPnP and more) and lets people correct the guess. Reviewers like identification, dislike vague alerts.', 'https://help.fing.com/hc/en-us/articles/23718945251356'],
+  ['WiFiman', 'Per-channel health scores and live channel graphs; frustrates people by locking key features to one vendor’s hardware.', 'https://blog.ui.com/2018/12/11/introducing-wifiman/'],
+  ['Little Snitch', 'Its v6 network monitor added an interactive, time-scrubbable traffic chart, a good model for Monitoring.', 'https://obdev.at/littlesnitch/whatsnew.html']
+]
+document.getElementById('peerCards').innerHTML = peers.map(([t, d, u]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p>${link(u)}</div>`).join('')
+
+const apple = [
+  ['Glass is for controls, not content', 'The HIG Materials page reserves Liquid Glass for the navigation and controls layer, asks for it to be used sparingly, and says to use standard materials in content. macOS 27 adds user sliders for tint and transparency, so nothing should depend on a fixed opacity.', 'https://developer.apple.com/design/human-interface-guidelines/materials'],
+  ['Six tabs is the limit', 'The Tab views guidance advises at most six tabs. We have exactly six plus Settings, so the next feature needs a sidebar.', 'https://developer.apple.com/design/human-interface-guidelines/tab-views'],
+  ['Sidebars: icons, two levels, accent colour', 'Sidebars should use symbols for items, allow hiding, keep at most two levels and respect the user’s accent colour.', 'https://developer.apple.com/design/human-interface-guidelines/sidebars'],
+  ['Menu bar extras are opt-in', 'People, not the app, should decide whether the extra appears, ideally offered during setup, with a template icon. A popover is acceptable when a menu is too limited.', 'https://developer.apple.com/design/human-interface-guidelines/the-menu-bar'],
+  ['Teach novel charts, keep them simple', 'Charting guidance asks for simple charts with detail on demand, accessibility labels, and help reading any unfamiliar chart, which our radar is.', 'https://developer.apple.com/design/human-interface-guidelines/charting-data'],
+  ['Never colour alone', 'Accessibility guidance requires more than colour to carry meaning. About 8% of men of European descent have red-green colour blindness; blue paired with orange is the safe pairing.', 'https://www.datawrapper.de/blog/colorblindness-part2']
+]
+document.getElementById('appleCards').innerHTML = apple.map(([t, d, u]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p>${link(u)}</div>`).join('')
+
+const audit = [
+  ['Every tab', 'Header', ['The connected-network card takes about a quarter of the window on every tab, even where it isn’t the topic.', 'Status uses green, yellow and red throughout, which fails for red-green colour blindness.', 'No light mode; doesn’t follow the system accent colour or Reduce Transparency.']],
+  ['Radar', 'Strongest screen', ['Rings sit at −40/−55/−70/−85 dBm, which don’t match common task thresholds (about −67 for calls, −80 unreliable).', 'Direction-is-arbitrary is only explained in a small legend line; first-time users will read the angle as a bearing.', 'No list-only view for people who find the radar confusing.']],
+  ['Devices', 'Most gaps', ['On a real network most rows read “Unknown device” with hidden hardware addresses.', 'No device-type guess beyond router, access point and this Mac.', 'No way to mark a device as trusted, so “new device” alerts can’t be tuned.']],
+  ['Channels', 'Clear after redesign', ['Verdict doesn’t say how confident it is or what it’s based on.', 'No step-by-step help for actually changing the channel on a router.']],
+  ['Speed', 'Thin', ['Large empty area below results.', 'Mbps isn’t translated into what works (4K streaming, video calls, big uploads).']],
+  ['Monitoring', 'Good base', ['Charts can’t be scrubbed or zoomed, and events aren’t marked on the timeline.', 'Signal chart is mostly empty until 30 minutes of history exist.']],
+  ['Survey', 'Basic', ['Rooms are a plain list; no floor plan, so spatial patterns are hard to see.', 'Spots taken seconds apart look identical with no time context.']],
+  ['First run', 'Missing', ['No onboarding: Location and Local Network permissions surface as a banner or not at all.', 'Denied and never-asked states aren’t told apart.']],
+  ['Menu bar', 'Solid', ['Always installed; not offered as a choice.', 'Icon doesn’t reflect signal quality.']]
+]
+document.getElementById('auditCards').innerHTML = audit.map(([t, tag, items]) => `<div><h3>${esc(t)} <span>${esc(tag)}</span></h3><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')
+
+const road = [
+  ['Phase 1', 'Quick wins, days', [
+    ['Colour-blind-safe status palette with icons and text on every state', 'Apple accessibility guidance; Okabe–Ito palette', 'h'],
+    ['Re-base radar rings on what still works (calls, browsing, unreliable) and label them that way', 'MetaGeek signal thresholds', 'h'],
+    ['Compact the header on every tab except an overview', 'Audit', 'm'],
+    ['Actionable notification text (“move closer or switch to 5 GHz”)', 'Fing review complaints', 'm'],
+    ['Speed results translated into everyday tasks', 'Apple support on responsiveness; CleanMyMac', 'm']
+  ]],
+  ['Phase 2', 'Structure, 1–2 weeks', [
+    ['Sidebar navigation with an Overview home: one-sentence health summary and drill-down cards', 'HIG sidebars and tab limits; CleanMyMac', 'h'],
+    ['First-run onboarding for Location and Local Network, with denied / never-asked states and deep links', 'WiFi Explorer FAQ; Apple forums on Local Network', 'h'],
+    ['Channel verdict shows the reason, a confidence level and router how-to', 'Wireless Diagnostics user feedback', 'm'],
+    ['Radar walkthrough on first view plus a list-only toggle', 'HIG charting: teach novel charts', 'm']
+  ]],
+  ['Phase 3', 'Depth, ongoing', [
+    ['Device identification from Bonjour service types, “this is…” corrections, trusted devices', 'Fing', 'h'],
+    ['Scrubbable Monitoring timeline with event markers', 'Little Snitch 6, iStat Menus', 'm'],
+    ['Survey on a floor-plan image using the app’s colour scale', 'NetSpot', 'm'],
+    ['Light mode, accent colour, Reduce Transparency and Increase Contrast', 'HIG materials; macOS 27 transparency sliders', 'm'],
+    ['Menu bar extra offered during setup; icon reflects signal', 'HIG menu bar', 'm']
+  ]]
+]
+document.getElementById('road').innerHTML = road.map(([t, sub, items]) => `<div class="phase"><h3>${esc(t)}<span>${esc(sub)}</span></h3><ol>${items.map(([d, s, i]) => `<li>${esc(d)}<span class="imp ${i}">${i === 'h' ? 'High impact' : 'Medium'}</span><small>${esc(s)}</small></li>`).join('')}</ol></div>`).join('')
+
+const mock = (cls) => `<div class="mock ${cls}"><div class="side"><span class="on">Overview</span><span>Radar</span><span>Devices</span><span>Channels</span><span>Speed</span><span>History</span></div><div class="main"><div class="head"><b>SweetHome</b><small>Wi-Fi 6 · 5 GHz · channel 149</small><div class="vals"><div>−51<em>dBm</em></div><div>360<em>Mbps</em></div></div></div><div class="bar"><i></i></div><div class="line">Good for video calls and 4K streaming</div></div></div>`
+const dirs = [
+  ['m-a', 'A · Native Utility', 'Feels like a built-in Mac app. Translucent sidebar, opaque content, glass only on the toolbar and popover, system colours and the user’s accent.', ['#1e1e1f', '#2a2a2c', '#0a84ff', '#30d158', '#ff9f0a', '#ff453a'], [['Type', 'SF Pro (system font), tabular numbers'], ['Colour', 'System semantic colours, follows accent'], ['Materials', 'Sidebar vibrancy, standard content'], ['Risk', 'Red–green scale needs the icons/text fix']], true],
+  ['m-b', 'B · Instrument Panel', 'Precise and technical, like WiFi Explorer and iStat. Graphite surfaces, one cyan hue in graded strengths for signal, amber only for alerts, monospaced numbers.', ['#151517', '#1c1c1e', '#2c2c2e', '#123540', '#64d2ff', '#ffb340'], [['Type', 'SF Mono values, SF Pro labels'], ['Colour', 'Single-hue cyan scale, amber alerts'], ['Materials', 'No glass in content, 1 px rules'], ['Risk', 'Can feel cold for non-experts']], false],
+  ['m-c', 'C · Calm Radar', 'Friendly and consumer-facing, like Fing and WiFiman. Deep blue-black, a perceptually even navy-to-yellow scale, rounded type and big plain headlines.', ['#0b1020', '#141d3a', '#3b528b', '#21918c', '#5ec962', '#fde725'], [['Type', 'SF Pro Rounded headlines'], ['Colour', 'Viridis-like ramp, colour-blind safe'], ['Materials', 'Rounded cards on standard material'], ['Risk', 'Less “native Mac” than A']], false]
+]
+document.getElementById('dirs').innerHTML = dirs.map(([cls, t, d, sw, facts, rec]) => `<div class="dir${rec ? ' rec' : ''}">${mock(cls)}<div class="body"><h3>${esc(t)}${rec ? '<span class="flag">Recommended base</span>' : ''}</h3><p>${esc(d)}</p><div class="sw">${sw.map((c) => `<i style="background:${c}" title="${c}"></i>`).join('')}</div><dl>${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></div>`).join('')
+
+const sources = [
+  'https://docs.intuitibits.com/wifiexplorer/frequently-asked-questions',
+  'https://www.netspotapp.com/help/what-is-inspector-mode/',
+  'https://www.netspotapp.com/help/netspot-wifi-heatmaps/',
+  'https://www.macrumors.com/2024/07/31/istat-menus-7-0-brings-new-features',
+  'https://macpaw.com/support/cleanmymac/knowledgebase/network-monitoring',
+  'https://9to5mac.com/2016/07/14/how-to-understand-wireless-diagnostics-app-on-mac-to-analyze-improve-wi-fi-network/',
+  'https://discussions.apple.com/thread/7109209',
+  'https://blog.ui.com/2018/12/11/introducing-wifiman/',
+  'https://help.fing.com/hc/en-us/articles/23718945251356',
+  'https://www.producthunt.com/products/fing/reviews?page=1',
+  'https://obdev.at/littlesnitch/whatsnew.html',
+  'https://developer.apple.com/design/human-interface-guidelines/materials',
+  'https://developer.apple.com/design/human-interface-guidelines/tab-views',
+  'https://developer.apple.com/design/human-interface-guidelines/sidebars',
+  'https://developer.apple.com/design/human-interface-guidelines/the-menu-bar',
+  'https://developer.apple.com/design/human-interface-guidelines/charting-data',
+  'https://developer.apple.com/design/human-interface-guidelines/accessibility',
+  'https://developer.apple.com/design/human-interface-guidelines/privacy',
+  'https://developer.apple.com/videos/play/wwdc2025/310/',
+  'https://www.macrumors.com/2026/06/10/how-liquid-glass-is-changing-in-ios-27/',
+  'https://developer.apple.com/forums/thread/814226',
+  'https://mjtsai.com/blog/2024/10/02/local-network-privacy-on-sequoia',
+  'https://www.electronjs.org/docs/latest/api/structures/base-window-options',
+  'https://www.datawrapper.de/blog/colorblindness-part2',
+  'https://jfly.uni-koeln.de/color',
+  'https://www.tableau.com/blog/bullet-graphs-beat-gauge-charts',
+  'https://metageek.com/training/resources/wifi-signal-strength-basics',
+  'https://support.apple.com/en-ca/101942'
+]
+document.getElementById('srcs').innerHTML = sources.map((u) => `<li><a href="${esc(u)}">${esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</a></li>`).join('')
+}
+</script>
+</body>
+</html>

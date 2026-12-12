@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wi-Fi Radar feature tour</title>
+<meta name="claude:search" content="A labelled tour of the Wi-Fi Radar macOS app. Each screen of the app (radar, devices, channels, speed, monitoring, survey, settings and the menu bar widget) is shown as a screenshot with numbered markers, and a list beside it explains every feature. Resembles annotated product documentation or a UI walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1318;--card:#171d25;--line:#29323d;--ink:#e8edf2;--mute:#93a0ad;--accent:#60a5fa;--ok:#4ade80}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1}
+h1{font-size:clamp(32px,4.4vw,48px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:650}
+p{margin:0 0 10px;max-width:70ch}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);font-size:17px;margin-top:12px}
+.note{color:var(--mute);font-size:13px}
+nav.scroll{position:sticky;top:0;z-index:5;display:flex;gap:18px;padding:12px max(4vw,16px);background:rgba(15,19,24,.92);backdrop-filter:blur(8px);border-block:1px solid var(--line);overflow-x:auto;font-size:15px}
+nav a{color:var(--mute);text-decoration:none;white-space:nowrap}nav a:hover{color:var(--ink)}
+section.page{border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:28px;margin-top:16px;align-items:start}
+.grid.narrow{grid-template-columns:minmax(0,340px) minmax(0,1fr)}
+@media(max-width:900px){.grid,.grid.narrow{grid-template-columns:minmax(0,1fr)}}
+.shot{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 60px -30px #000}
+.shot img{display:block;width:100%;height:auto}
+.mk{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#0b1220;font:700 12px/22px Inter,sans-serif;text-align:center;padding:0;cursor:pointer;box-shadow:0 2px 10px #000a}
+.mk[aria-pressed=true]{background:#facc15;transform:translate(-50%,-50%) scale(1.25)}
+.mk:focus-visible,.legend li:focus-visible{outline:2px solid #facc15;outline-offset:2px}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.legend li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.legend li:hover,.legend li[aria-current=true]{background:var(--card);border-color:var(--line)}
+.legend li[aria-current=true]{border-color:#6b5a16}
+.legend b{display:block;font-size:15px}
+.legend span.t{color:var(--mute);font-size:14px}
+.num{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#0b1220;font:700 12px/24px Inter,sans-serif;text-align:center}
+li[aria-current=true] .num{background:#facc15}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;margin-top:22px}
+.sum a{display:block;background:var(--card);padding:14px 16px;text-decoration:none;color:var(--ink)}
+.sum a:hover{background:#1d2530}
+.sum b{display:block}
+.sum span{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Wi-Fi Radar, screen by screen</h1>
+<p class="lede">Every page of the app with its features numbered. Click a number on a screenshot, or an item in a list, to match them up. Screenshots use the app’s sample-data mode, so no real network names or addresses appear.</p>
+<div class="sum" id="sum"></div>
+</div></header>
+<nav class="scroll" id="nav"></nav>
+<main id="pages"></main>
+<footer class="band"><div class="wrap"><p class="note">Captured from the packaged app on macOS 27, 12 Dec 2026. Built from the main branch after the Devices and chart updates.</p></div></footer>
+
+<script>
+{
+const pages = [
+  { id: 'radar', title: 'Radar', img: 'img/radar.jpg', intro: 'The home screen: your connection at the top, nearby networks on a signal radar and in a list.', marks: [
+    [10.5, 9, 'Connected network', 'Name, Wi-Fi generation, band, channel and the security actually in use.'],
+    [92.8, 10, 'Quality badge', 'Excellent, Good, Fair or Weak, from signal strength.'],
+    [14.4, 17, 'Signal strength', 'Live dBm value with a filled sparkline of recent signal.'],
+    [29.4, 17, 'Link rate', 'Speed your Mac and the router agreed on, with Wi-Fi standard and channel width.'],
+    [53, 17, 'Signal-to-noise', 'How far the signal stands above background radio noise.'],
+    [80.5, 19.7, 'Addresses', 'This Mac’s IP, the router and the external IP, each with a copy button.'],
+    [24.4, 28, 'Six tabs', 'Radar, Devices, Channels, Speed, Monitoring, Survey, plus Settings. Arrow keys switch tabs.'],
+    [35, 58, 'Signal ranges', 'Coloured rings green to red. Hover one to highlight it, dim other networks and see its dBm span, quality and count.'],
+    [22.8, 60.5, 'Your network', 'Green ring and label. Blips keep their distance from the centre (measured signal); the angle is arbitrary because a Mac can’t measure direction.'],
+    [35.3, 48.5, 'Unsecured network', 'Red dot and “WEP · unsecured” text, so it doesn’t rely on colour alone.'],
+    [20, 91.6, 'Legend', 'Status rings, band colours, and a reminder that direction isn’t measured.'],
+    [71, 50, 'Network details', 'Expanded row: quality and SNR, channel and width, security, estimated distance, BSSID.'],
+    [93.3, 33.3, 'Scan now and filters', 'Force a scan; filter by band, unsecured, or search by name or BSSID.'],
+    [6, 98, 'Status bar', 'Live download and upload, time since the last scan.'],
+    [96, 98, 'Test now', 'Runs a speed test from any tab.']
+  ]},
+  { id: 'hints', title: 'Hints', img: 'img/header.jpg', intro: 'Every number in the header explains itself.', marks: [
+    [31.4, 14.4, 'ⓘ hints', 'One next to each metric and address; hover or focus with the keyboard.'],
+    [41, 19.7, 'Plain-language tooltip', 'What the value means and what counts as good, here for link rate.'],
+    [88, 17, 'Copy buttons', 'Copy this Mac’s IP, the router or the external IP in one click.']
+  ]},
+  { id: 'devices', title: 'Devices', img: 'img/devices.jpg', intro: 'Everything on your local network, refreshed every 5 minutes.', marks: [
+    [10, 33.3, 'Device count', 'How many devices are on the network now, with a hint on how they’re found.'],
+    [83, 33.3, 'Sweep result and Scan now', 'How many addresses answered and when the network was last checked.'],
+    [8, 43, 'Roles', 'Router, Wi-Fi access point and This Mac are recognised and labelled.'],
+    [10.8, 63.8, 'Names', 'From Bonjour and the router, e.g. Living-Room-TV, without any internet lookup.'],
+    [9.8, 72, 'Private address', 'Randomised hardware address, typical of phones, tablets and laptops.'],
+    [77.8, 91.8, 'Status', 'Online, Idle (registered but silent, like a sleeping phone) or Offline with last-seen time.'],
+    [96.4, 43, 'Rename and forget', 'Give any device a nickname; forget offline ones.']
+  ]},
+  { id: 'channels', title: 'Channels', img: 'img/channels.jpg', intro: 'Answers “is my channel OK, and what should I do?”', marks: [
+    [16, 34, 'Verdict', 'One plain sentence: your channels look good, or which channel to move to.'],
+    [90.8, 35.4, 'Open router settings', 'Opens your router’s page, where the channel is changed.'],
+    [41, 44, 'Band status', 'Clear, Busy or Crowded for each band, or “not used by your network”.'],
+    [33, 50, 'Your router vs best choice', 'Side by side, with “you are already on it” or “worth switching”.'],
+    [25.5, 55.5, 'Channel strip', 'Each channel coloured by crowding; dots mark the non-overlapping 1, 6 and 11. Hover for who is on it.'],
+    [55.8, 60.5, 'Your channel', 'Outlined in white. 5 GHz is shown as the six 80 MHz blocks routers use.'],
+    [63.3, 61.6, '“radar” blocks', 'Shared with weather radar, so a router may have to leave them briefly.'],
+    [14.4, 78.2, 'Legend', 'What the colours and outline mean.']
+  ]},
+  { id: 'speed', title: 'Speed', img: 'img/speed.jpg', intro: 'Speed tests with Apple’s built-in networkQuality.', marks: [
+    [13, 37, 'Results', 'Download, upload and idle latency.'],
+    [86, 40, 'Responsiveness', 'Round trips per minute under load, explained as High, Medium or Low.'],
+    [50, 44.7, 'Progress', 'Fills while the test runs, about 20 seconds.'],
+    [6.4, 48.8, 'Run speed test', 'Also available as ⌘T and from the menu bar.'],
+    [24.4, 57.7, 'Recent tests', 'History kept for 90 days, bars scaled to your link rate.']
+  ]},
+  { id: 'monitoring', title: 'Monitoring', img: 'img/monitoring.jpg', intro: 'What your connection is doing right now and over the last half hour.', marks: [
+    [4.4, 34, 'Health numbers', 'Ping to the router and to the internet, drops in the last hour, roams today.'],
+    [11, 44, 'Download card', 'Total since launch, current speed, two-minute area chart.'],
+    [97.8, 53.2, 'Upload card', 'Same for upload; the diamond marks the latest value.'],
+    [86.7, 69.5, 'Signal, 30 minutes', 'Filled signal chart with a dot on the latest reading; gaps show sleep or disconnects.'],
+    [50, 78.8, 'Call threshold', 'Dashed line at −70 dBm, where video calls start to suffer.'],
+    [4.4, 92.6, 'Events', 'Roams, drops, signal dips, new and unsecured networks, speed tests. Kept 7 days; filter to warnings.']
+  ]},
+  { id: 'survey', title: 'Survey', img: 'img/survey.jpg', intro: 'Walk around and record how good Wi-Fi is in each room.', marks: [
+    [42, 37, 'Spot name', 'Type where you are, e.g. Balcony.'],
+    [91.4, 37, 'Record here', 'Saves signal, link rate and router ping for this spot.'],
+    [40, 47, 'Room bars', 'Green, amber or red bar per spot for quick comparison.'],
+    [91, 46.3, 'Verdict', 'Good for calls, Usable or Dead zone, plus link rate and ping.'],
+    [87, 42, 'Sort and export', 'Newest or strongest first; copy all spots as CSV.'],
+    [97, 47, 'Delete', 'Remove a spot.']
+  ]},
+  { id: 'settings', title: 'Settings', img: 'img/settings.jpg', intro: 'Four choices, all saved between launches. Opens with ⌘, or from the menu bar.', marks: [
+    [66, 39, 'Show public IP', 'Looked up every 5 minutes via api.ipify.org; off keeps everything on your Mac.'],
+    [66, 45.3, 'Notifications', 'Joining an Open or WEP network, weak signal for 30 s, a new device on the network.'],
+    [61, 51.5, 'Internet ping host', 'Which address the internet latency figure pings.'],
+    [62.2, 58.5, 'Distance model', 'Open space, home or office with walls; tunes the estimated distances.']
+  ]},
+  { id: 'menubar', title: 'Menu bar', img: 'img/menubar.jpg', narrow: true, intro: 'Click the Wi-Fi Radar icon in the menu bar. Closing the main window keeps this running.', marks: [
+    [31, 6.7, 'Connection at a glance', 'Network, band, channel, signal and quality.'],
+    [49, 19.4, 'Live speed', 'Current download and upload; the menu bar icon also shows download speed.'],
+    [91, 34.7, 'Addresses', 'Local, public and router IP with copy buttons.'],
+    [50, 64.4, 'Last speed test', 'Time and result of the most recent test.'],
+    [46, 85.6, 'Quick actions', 'Run speed test, open the app, settings, quit, with shortcuts.']
+  ]}
+]
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+document.getElementById('sum').innerHTML = pages.map((p) => `<a href="#${p.id}"><b>${esc(p.title)}</b><span>${p.marks.length} features</span></a>`).join('')
+document.getElementById('nav').innerHTML = pages.map((p) => `<a href="#${p.id}">${esc(p.title)}</a>`).join('')
+document.getElementById('pages').innerHTML = pages.map((p) => `
+<section class="page band" id="${p.id}"><div class="wrap">
+  <h2>${esc(p.title)}</h2>
+  <p class="lede">${esc(p.intro)}</p>
+  <div class="grid${p.narrow ? ' narrow' : ''}">
+    <div class="shot">
+      <img src="${p.img}" alt="${esc(p.title)} screen of Wi-Fi Radar" loading="lazy">
+      ${p.marks.map((m, i) => `<button class="mk" id="mk-${p.id}-${i}" style="left:${m[0]}%;top:${m[1]}%" aria-pressed="false" aria-label="${i + 1}: ${esc(m[2])}" data-p="${p.id}" data-i="${i}">${i + 1}</button>`).join('')}
+    </div>
+    <ol class="legend">
+      ${p.marks.map((m, i) => `<li tabindex="0" id="lg-${p.id}-${i}" data-p="${p.id}" data-i="${i}"><span class="num">${i + 1}</span><span><b>${esc(m[2])}</b><span class="t">${esc(m[3])}</span></span></li>`).join('')}
+    </ol>
+  </div>
+</div></section>`).join('')
+
+let current = null
+function select(pid, i, scroll) {
+  if (current) {
+    document.getElementById(`mk-${current}`)?.setAttribute('aria-pressed', 'false')
+    document.getElementById(`lg-${current}`)?.removeAttribute('aria-current')
+  }
+  current = `${pid}-${i}`
+  const mk = document.getElementById(`mk-${current}`)
+  const lg = document.getElementById(`lg-${current}`)
+  mk?.setAttribute('aria-pressed', 'true')
+  lg?.setAttribute('aria-current', 'true')
+  if (scroll === 'legend') lg?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  if (scroll === 'marker') mk?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
+document.getElementById('pages').addEventListener('click', (e) => {
+  const mk = e.target.closest('.mk')
+  if (mk) return select(mk.dataset.p, mk.dataset.i, 'legend')
+  const li = e.target.closest('.legend li')
+  if (li) select(li.dataset.p, li.dataset.i, 'marker')
+})
+document.getElementById('pages').addEventListener('keydown', (e) => {
+  const li = e.target.closest('.legend li')
+  if (li && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault()
+    select(li.dataset.p, li.dataset.i, 'marker')
+  }
+})
+}
+</script>
+</body>
+</html>
