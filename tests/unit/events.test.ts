@@ -42,3 +42,10 @@ describe('EventDetector', () => {
     expect(d.onConnection(null, 17_000)[0]?.kind).toBe('disconnect')
   })
 })
+
+describe('EventDetector across restarts', () => {
+  it('does not repeat an unsecured warning seeded from recent history', () => {
+    const d = new EventDetector(['cafe'])
+    expect(d.onScan([n('cafe', { security: classifySecurity(['none']) })], 0)).toEqual([])
+  })
+})

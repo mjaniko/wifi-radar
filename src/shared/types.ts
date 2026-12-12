@@ -122,6 +122,8 @@ export interface AppEvent {
   kind: EventKind
   text: string
   warn: boolean
+  /** Network id the event is about, when there is one. */
+  ref?: string
 }
 
 export interface SignalSample {

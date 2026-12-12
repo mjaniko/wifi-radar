@@ -78,7 +78,7 @@ export class Engine extends EventEmitter {
   private readonly sys: SystemApi
   private readonly now: () => number
   private readonly tracker = new NetworkTracker()
-  private readonly detector = new EventDetector()
+  private readonly detector: EventDetector
   private readonly stores
   private known = new Set<string>()
   private rawConn: RawConnection | null = null
@@ -123,6 +123,8 @@ export class Engine extends EventEmitter {
       settings: sanitizeSettings(DEFAULT_SETTINGS, this.stores.settings.read(DEFAULT_SETTINGS)),
       error: null
     }
+    const recentWarnings = this.state.events.filter((e) => e.kind === 'unsecured-nearby' && e.ref && now - e.at < DAY)
+    this.detector = new EventDetector(recentWarnings.map((e) => e.ref!))
   }
 
   start(): void {

@@ -22,7 +22,7 @@ function createEngine(): Engine {
   return new Engine({
     source: mock ? new MockSource() : new HelperClient(bin),
     system: mock ? mockSystem() : system,
-    dataDir: join(app.getPath('userData'), 'history')
+    dataDir: join(app.getPath('userData'), mock ? 'history-sample' : 'history')
   })
 }
 

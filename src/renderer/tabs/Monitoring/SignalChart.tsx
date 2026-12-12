@@ -1,0 +1,76 @@
+import { useEffect, useRef } from 'react'
+import type { SignalSample } from '../../../shared/types'
+import { COLORS, dbm } from '../../lib/format'
+
+const WINDOW_MS = 30 * 60_000
+// Saved history is sampled every 30 s, so only longer gaps mean the Mac was asleep or offline.
+const GAP_MS = 45_000
+const LO = -90
+const HI = -30
+
+function draw(cv: HTMLCanvasElement, samples: SignalSample[], now: number) {
+  const ctx = cv.getContext('2d')
+  const W = cv.clientWidth
+  const H = cv.clientHeight
+  if (!ctx || !W) return
+  const dpr = window.devicePixelRatio || 1
+  cv.width = W * dpr
+  cv.height = H * dpr
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const L = 40
+  const y = (v: number) => 8 + ((HI - Math.max(LO, Math.min(HI, v))) / (HI - LO)) * (H - 30)
+  const x = (t: number) => L + ((t - (now - WINDOW_MS)) / WINDOW_MS) * (W - L - 6)
+
+  ctx.font = '12px -apple-system, system-ui, sans-serif'
+  ctx.lineWidth = 1
+  ctx.strokeStyle = COLORS.line
+  ctx.fillStyle = COLORS.mute
+  ctx.textAlign = 'right'
+  for (const v of [-40, -60, -80]) {
+    ctx.beginPath()
+    ctx.moveTo(L, y(v))
+    ctx.lineTo(W, y(v))
+    ctx.stroke()
+    ctx.fillText(dbm(v), L - 6, y(v) + 4)
+  }
+  ctx.setLineDash([4, 4])
+  ctx.strokeStyle = COLORS.hot
+  ctx.beginPath()
+  ctx.moveTo(L, y(-70))
+  ctx.lineTo(W, y(-70))
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.textAlign = 'left'
+  ctx.fillText('30 min ago', L, H - 4)
+  ctx.textAlign = 'right'
+  ctx.fillText('now', W - 6, H - 4)
+
+  const pts = samples.filter((s) => s.at >= now - WINDOW_MS)
+  ctx.strokeStyle = '#60a5fa'
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  pts.forEach((s, i) => {
+    const prev = pts[i - 1]
+    // Break the line across gaps (sleep, disconnect) instead of drawing a false slope.
+    if (!prev || s.at - prev.at > GAP_MS) ctx.moveTo(x(s.at), y(s.rssi))
+    else ctx.lineTo(x(s.at), y(s.rssi))
+  })
+  ctx.stroke()
+}
+
+export function SignalChart({ samples, now }: { samples: SignalSample[]; now: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const latest = useRef({ samples, now })
+  useEffect(() => {
+    latest.current = { samples, now }
+    if (ref.current) draw(ref.current, samples, now)
+  }, [samples, now])
+  useEffect(() => {
+    const cv = ref.current
+    if (!cv) return
+    const ro = new ResizeObserver(() => draw(cv, latest.current.samples, latest.current.now))
+    ro.observe(cv)
+    return () => ro.disconnect()
+  }, [])
+  return <canvas ref={ref} className="chart" role="img" aria-label="Signal of the connected network over the last 30 minutes" />
+}

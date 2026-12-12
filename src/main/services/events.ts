@@ -8,10 +8,15 @@ const label = (n: Pick<Network, 'ssid' | 'band' | 'channel'>) => n.ssid ?? `a hi
 
 export class EventDetector {
   private seen = new Map<string, number>()
-  private warned = new Set<string>()
+  private warned: Set<string>
   private scans = 0
   private prev: Pick<Connection, 'ssid' | 'bssid' | 'channel' | 'band'> | null | undefined
   private dip: { start: number; min: number } | null = null
+
+  /** Ids already warned about recently, so a restart doesn't repeat the same warnings. */
+  constructor(alreadyWarned: Iterable<string> = []) {
+    this.warned = new Set(alreadyWarned)
+  }
 
   onScan(nets: readonly Network[], now: number): AppEvent[] {
     const out: AppEvent[] = []
@@ -22,11 +27,11 @@ export class EventDetector {
       // Only stable ids (name or BSSID visible) are worth announcing; others reshuffle between scans.
       const stable = n.ssid !== null || n.bssid !== null
       if (!baseline && stable && (last === undefined || now - last > NEW_AFTER_MS)) {
-        out.push({ at: now, kind: 'new-network', text: `New network nearby: ${label(n)}`, warn: false })
+        out.push({ at: now, kind: 'new-network', text: `New network nearby: ${label(n)}`, warn: false, ref: n.id })
       }
       if (n.security.unsecured && stable && !this.warned.has(n.id)) {
         this.warned.add(n.id)
-        out.push({ at: now, kind: 'unsecured-nearby', text: `Unsecured network nearby: ${label(n)} (${n.security.label})`, warn: true })
+        out.push({ at: now, kind: 'unsecured-nearby', text: `Unsecured network nearby: ${label(n)} (${n.security.label})`, warn: true, ref: n.id })
       }
     }
     return out
