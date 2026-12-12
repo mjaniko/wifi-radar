@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, session } from 'electron'
 import { IPC } from '../shared/ipc'
@@ -77,7 +77,16 @@ void app.whenReady().then(() => {
     quit: () => app.quit()
   })
   engine.start()
-  showMain()
+  const win = showMain()
+
+  // Dev aid: WIFI_RADAR_SCREENSHOT=/path.png captures the window after it settles, then quits.
+  const shot = process.env.WIFI_RADAR_SCREENSHOT
+  if (shot) {
+    setTimeout(async () => {
+      writeFileSync(shot, (await win.webContents.capturePage()).toPNG())
+      app.quit()
+    }, Number(process.env.WIFI_RADAR_SCREENSHOT_DELAY ?? 7000))
+  }
 
   app.on('activate', () => showMain())
   app.on('before-quit', () => {

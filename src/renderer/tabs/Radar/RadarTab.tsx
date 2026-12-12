@@ -1,0 +1,77 @@
+import { useMemo, useState } from 'react'
+import type { AppState, Network } from '../../../shared/types'
+import { RadarCanvas } from './RadarCanvas'
+import { NetworkList } from './NetworkList'
+
+type Filter = 'all' | '2.4' | '5' | '6' | 'unsecured'
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: '2.4', label: '2.4 GHz' },
+  { id: '5', label: '5 GHz' },
+  { id: '6', label: '6 GHz' },
+  { id: 'unsecured', label: 'Unsecured' }
+]
+
+const matches = (n: Network, f: Filter, q: string) =>
+  (f === 'all' || (f === 'unsecured' ? n.security.unsecured : n.band === f)) && (!q || (n.ssid ?? '').toLowerCase().includes(q) || (n.bssid ?? '').includes(q))
+
+export function RadarTab({ state }: { state: AppState }) {
+  const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+  const [picked, setPicked] = useState<string | null>(null)
+  const namesVisible = state.location === 'authorized'
+
+  const shown = useMemo(() => state.networks.filter((n) => matches(n, filter, query.trim().toLowerCase())), [state.networks, filter, query])
+  const connectedId = state.networks.find((n) => n.status === 'connected')?.id ?? null
+  const selected = picked && shown.some((n) => n.id === picked) ? picked : connectedId
+  const select = (id: string) => setPicked(id === selected && id !== connectedId ? connectedId : id)
+
+  return (
+    <div className="rgrid">
+      <div>
+        <div className="ph">
+          <h3>Signal radar</h3>
+          <span>Rings show measured signal (dBm)</span>
+        </div>
+        <RadarCanvas networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} lastScanAt={state.lastScanAt} />
+        <div className="legend">
+          <span><i style={{ borderColor: '#4ade80', background: '#60a5fa' }} />Connected</span>
+          <span><i style={{ borderColor: '#60a5fa' }} />Saved</span>
+          <span><i style={{ borderColor: '#4b5563' }} />New</span>
+          <span><i style={{ borderStyle: 'dashed' }} />Hidden name</span>
+          <span><i style={{ borderColor: '#f87171' }} />Unsecured</span>
+        </div>
+        <div className="legend">
+          <span style={{ color: '#f5a524' }}>2.4 GHz</span>
+          <span style={{ color: '#60a5fa' }}>5 GHz</span>
+          <span style={{ color: '#a78bfa' }}>6 GHz</span>
+          <span>Lit arcs = signal strength · direction isn't measured</span>
+        </div>
+      </div>
+      <div>
+        <div className="ph">
+          <h3>Nearby networks</h3>
+          <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            {shown.length} found
+            <button className="btn" onClick={() => void window.wifi.scanNow()}>Scan now</button>
+            <button className="fbtn" aria-expanded={showFilters} aria-label="Filter networks" onClick={() => setShowFilters(!showFilters)}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
+            </button>
+          </span>
+        </div>
+        {showFilters && (
+          <div className="chips">
+            {FILTERS.map((f) => (
+              <button key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label}
+              </button>
+            ))}
+            {namesVisible && <input id="network-search" placeholder="Search name or BSSID" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search networks" />}
+          </div>
+        )}
+        <NetworkList networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} />
+      </div>
+    </div>
+  )
+}
