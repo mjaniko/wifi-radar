@@ -35,6 +35,7 @@ export class MockSource extends EventEmitter implements WifiSource {
   async request<T>(cmd: string, _timeoutMs?: number, args?: Record<string, unknown>): Promise<T> {
     switch (cmd) {
       case 'scan':
+      case 'cached':
         await new Promise((r) => setTimeout(r, 400))
         return SAMPLE.map((n) => ({ ...n, rssi: jitter(n.rssi, 3) })) as T
       case 'current': {

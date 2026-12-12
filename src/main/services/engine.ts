@@ -33,6 +33,16 @@ const SIGNAL_WINDOW_MS = 30 * 60_000
 const SIGNAL_EVERY_MS = 5000
 const SIGNAL_PERSIST_EVERY_MS = 30_000
 const MAX_EVENTS = 200
+/**
+ * Each full scan takes the radio off its channel, which measurably added latency spikes
+ * (3 ms to 14 ms average to the router at one scan per 5 s), so scan only as often as the screen needs.
+ */
+export const SCAN_EVERY = {
+  active: { full: 60_000, cached: 10_000 },
+  visible: { full: 300_000, cached: 30_000 },
+  background: { full: 900_000, cached: 60_000 }
+} as const
+const SCAN_HUNGRY_TABS = new Set(['radar', 'channels'])
 const HOST_RE = /^[a-zA-Z0-9][a-zA-Z0-9.:-]{0,252}$/
 
 export function toConnection(raw: RawConnection | null, since: number): Connection | null {
@@ -92,6 +102,7 @@ export class Engine extends EventEmitter {
   private timers: NodeJS.Timeout[] = []
   private busy = new Set<string>()
   private lastSignalAt = 0
+  private activity: { visible: boolean; tab: string } = { visible: true, tab: 'radar' }
   private lastSignalPersistAt = 0
   private emitQueued = false
   private errorFrom: string | null = null
@@ -146,7 +157,7 @@ export class Engine extends EventEmitter {
     this.src.start()
     this.every(1000, 'conn', () => this.pollConnection())
     this.every(1000, 'tput', () => this.pollThroughput())
-    this.every(5000, 'scan', () => this.scan())
+    this.every(1000, 'scan', () => this.scheduledScan())
     this.every(10_000, 'ping', () => this.pollPing())
     this.every(30_000, 'net', () => this.pollNetInfo())
     this.every(60_000, 'known', () => this.pollKnown())
@@ -159,6 +170,27 @@ export class Engine extends EventEmitter {
     for (const t of this.timers) clearInterval(t)
     this.timers = []
     this.src.stop()
+  }
+
+  /** The window and tab the user is looking at decide how often to scan. */
+  setActivity(activity: Partial<{ visible: boolean; tab: string }>): void {
+    this.activity = { ...this.activity, ...activity }
+    // Coming back to a scan-hungry view refreshes from the cache at once instead of waiting.
+    void this.guard('scan', () => this.scheduledScan())
+  }
+
+  scanInterval(): { full: number; cached: number } {
+    if (!this.activity.visible) return SCAN_EVERY.background
+    return SCAN_HUNGRY_TABS.has(this.activity.tab) ? SCAN_EVERY.active : SCAN_EVERY.visible
+  }
+
+  private lastFullScanAt = 0
+
+  private async scheduledScan(): Promise<void> {
+    const now = this.now()
+    const every = this.scanInterval()
+    if (now - this.lastFullScanAt >= every.full) return this.scan()
+    if (now - (this.state.lastScanAt ?? 0) >= every.cached) return this.scan('cached')
   }
 
   scanNow(): Promise<void> {
@@ -292,9 +324,10 @@ export class Engine extends EventEmitter {
     }
   }
 
-  private async scan(): Promise<void> {
-    const raw = await this.src.request<RawNetwork[]>('scan', 20_000)
+  private async scan(kind: 'scan' | 'cached' = 'scan'): Promise<void> {
+    const raw = await this.src.request<RawNetwork[]>(kind, 20_000)
     const now = this.now()
+    if (kind === 'scan') this.lastFullScanAt = now
     this.tracker.update(raw, now)
     this.state.lastScanAt = now
     this.refreshNetworks()

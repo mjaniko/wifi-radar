@@ -51,12 +51,12 @@ describe('NetworkTracker', () => {
     expect(list[1]).toMatchObject({ id: 'bb', status: 'saved', security: { unsecured: true } })
     expect(t.list(ctx())[0]).toMatchObject({ id: 'aa', rssi: -54, status: 'new', distanceM: expect.any(Number) })
   })
-  it('drops networks unseen for 30 s and keeps firstSeen across updates', () => {
+  it('drops networks unseen for 150 s and keeps firstSeen across updates', () => {
     const t = new NetworkTracker()
     t.update([net({})], 0)
-    t.update([net({ bssid: 'bb' })], 20_000)
+    t.update([net({ bssid: 'bb' })], 100_000)
     expect(t.list(ctx()).find((n) => n.id === 'aa')?.firstSeen).toBe(0)
-    t.update([net({ bssid: 'bb' })], 31_000)
+    t.update([net({ bssid: 'bb' })], 151_000)
     expect(t.list(ctx()).map((n) => n.id)).toEqual(['bb'])
   })
   it('treats zero noise from CoreWLAN as unknown', () => {

@@ -3,7 +3,8 @@ import { bandFromChannel, estimateDistance } from '../../shared/signal'
 import type { Network, RawConnection, RawNetwork } from '../../shared/types'
 
 const ALPHA = 0.4
-const EXPIRE_MS = 30_000
+// Full scans can be a minute or more apart, so a network stays listed for a few of them.
+const EXPIRE_MS = 150_000
 const UNKNOWN_NOISE = -95
 
 interface Entry {

@@ -57,6 +57,8 @@ export function App() {
     return () => window.removeEventListener('resize', measure)
   }, [tab, ready])
 
+  useEffect(() => window.wifi.reportTab(tab), [tab])
+
   useEffect(
     () =>
       window.wifi.onCommand((cmd) => {

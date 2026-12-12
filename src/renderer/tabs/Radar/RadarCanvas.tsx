@@ -249,10 +249,13 @@ export function RadarCanvas(props: Props) {
     geo.current = { c: out.c, R: out.R }
   }
 
+  // The whole app state arrives several times a second; only redraw when something on the radar changed.
+  const signature = `${props.size}|${props.selected}|${props.namesVisible}|${props.networks.map((n) => `${n.id}:${n.rssi}:${n.status}:${n.ssid ?? ''}`).join(',')}`
   useEffect(() => {
     latest.current = props
     if (ref.current) render(ref.current)
-  })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature])
 
   useEffect(() => {
     const cv = ref.current

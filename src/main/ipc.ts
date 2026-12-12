@@ -47,6 +47,7 @@ export function registerIpc(engine: Engine, hooks: WindowHooks): void {
     const router = engine.state.net.router
     if (router && /^[\d.]+$|^[\da-fA-F:]+$/.test(router)) void shell.openExternal(router.includes(':') ? `http://[${router}]` : `http://${router}`)
   })
+  ipcMain.on(IPC.activity, (_e, tab: unknown) => typeof tab === 'string' && engine.setActivity({ tab }))
   ipcMain.on(IPC.quit, () => hooks.quit())
 
   engine.on('state', (state) => {

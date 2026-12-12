@@ -289,6 +289,7 @@ export interface WifiApi {
   connect(ssid: string, password?: string, bssid?: string): Promise<void>
   openWifiSettings(): void
   inspectConnections(): Promise<ConnectionsReport>
+  reportTab(tab: string): void
   revealInFinder(path: string): void
   setSettings(patch: Partial<Settings>): Promise<void>
   copy(text: string): void

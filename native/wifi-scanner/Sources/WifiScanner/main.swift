@@ -44,6 +44,9 @@ func handle(_ cmd: String, _ args: [String: Any] = [:]) throws -> Any {
     case "scan":
         let networks = try iface.scanForNetworks(withSSID: nil, includeHidden: true)
         return networks.map(encode)
+    case "cached":
+        // macOS's own recent results: no radio time, unlike a fresh scan.
+        return (iface.cachedScanResults() ?? []).map(encode)
     case "current":
         return encode(iface)
     case "known":
@@ -143,7 +146,7 @@ Thread.detachNewThread {
         guard let msg = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let id = msg["id"], let cmd = msg["cmd"] as? String
         else { return }
-        (cmd == "scan" ? scanQueue : work).async {
+        (cmd == "scan" || cmd == "join" ? scanQueue : work).async {
             do { emit(["id": id, "ok": true, "data": try handle(cmd, msg["args"] as? [String: Any] ?? [:])]) }
             catch { emit(["id": id, "ok": false, "error": "\(error)"]) }
         }

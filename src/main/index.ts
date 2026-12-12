@@ -50,6 +50,8 @@ function loadPage(win: BrowserWindow, page: 'index' | 'menubar'): void {
   else void win.loadFile(join(__dirname, `../renderer/${page}.html`))
 }
 
+let onVisibility: (visible: boolean) => void = () => {}
+
 function showMain(command?: UiCommand): BrowserWindow {
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = new BrowserWindow({
@@ -64,6 +66,9 @@ function showMain(command?: UiCommand): BrowserWindow {
       webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true }
     })
     mainWindow.once('ready-to-show', () => mainWindow?.show())
+    const win = mainWindow
+    const report = () => onVisibility(!win.isDestroyed() && win.isVisible() && !win.isMinimized())
+    for (const ev of ['show', 'hide', 'minimize', 'restore'] as const) win.on(ev as 'show', report)
     // Closing hides the window; the app keeps running in the menu bar.
     mainWindow.on('close', (e) => {
       if (quitting) return
@@ -122,6 +127,7 @@ void app.whenReady().then(() => {
     menuBar.update(state)
     notify(alerts.onConnection(state.connection, Date.now()))
   })
+  onVisibility = (visible) => engine.setActivity({ visible })
   engine.start()
   const win = showMain()
 
