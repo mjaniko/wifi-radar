@@ -82,7 +82,7 @@ export function App() {
         </div>
       </div>
       <main className="body">
-        <section className="pane" id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <section className={`pane${tab === 'radar' ? ' fill' : ''}`} id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {panel(tab, state, now)}
         </section>
       </main>

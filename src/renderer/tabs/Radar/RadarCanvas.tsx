@@ -28,6 +28,7 @@ export interface Hover {
 const inBand = (rssi: number, b: (typeof BANDS)[number]) => rssi <= b.hi && rssi > b.lo
 
 interface Props {
+  size: number
   networks: Network[]
   selected: string | null
   onSelect: (id: string) => void
@@ -313,5 +314,5 @@ export function RadarCanvas(props: Props) {
     render(e.currentTarget)
   }
 
-  return <canvas ref={ref} className="radar" onClick={onClick} onMouseMove={onMove} onMouseLeave={onLeave} role="img" aria-label="Radar: closer to the centre means a stronger signal" />
+  return <canvas ref={ref} className="radar" style={{ width: props.size, height: props.size }} onClick={onClick} onMouseMove={onMove} onMouseLeave={onLeave} role="img" aria-label="Radar: closer to the centre means a stronger signal" />
 }
