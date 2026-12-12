@@ -32,77 +32,164 @@ function uses(r: SpeedResult): Use[] {
   ]
 }
 
+type Level = { status: 'good' | 'fair' | 'poor'; word: string }
+
+function rpmLevel(rpm: number | null): Level | null {
+  if (rpm === null) return null
+  if (rpm >= 1000) return { status: 'good', word: rpm >= 6000 ? 'Excellent' : 'Good' }
+  if (rpm >= 300) return { status: 'fair', word: 'Fair' }
+  return { status: 'poor', word: 'Poor' }
+}
+
+const RING = 2 * Math.PI * 96
+
+function Dial({ running, progress, liveMbps, seconds, hasResult }: { running: boolean; progress: number; liveMbps: number; seconds: number; hasResult: boolean }) {
+  return (
+    <div className={`dial${running ? ' running' : ''}`}>
+      <svg viewBox="0 0 220 220" aria-hidden>
+        <circle cx="110" cy="110" r="96" className="track" />
+        <circle cx="110" cy="110" r="96" className="arc" strokeDasharray={RING} strokeDashoffset={RING * (1 - progress)} />
+      </svg>
+      <div className="dial-center">
+        {running ? (
+          <div className="dial-live" role="status">
+            <b>{liveMbps < 10 ? liveMbps.toFixed(1) : Math.round(liveMbps)}</b>
+            <span>Mbps right now</span>
+            <small>Testing · {seconds} s</small>
+          </div>
+        ) : (
+          <button className="go" onClick={() => void window.wifi.runSpeedTest()}>
+            <b>{hasResult ? 'Test again' : 'Start'}</b>
+            <span>about 20 s</span>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Result({ label, arrow, value, color, link }: { label: string; arrow: string; value: number | null; color: string; link: number | null }) {
+  const share = value !== null && link ? Math.min(100, (value / link) * 100) : 0
+  return (
+    <div className="res">
+      <small>
+        <span style={{ color }}>{arrow}</span> {label}
+      </small>
+      <div className="res-num">
+        {value === null ? <span className="skel-num" aria-label="Not measured yet" /> : Math.round(value)}
+        <em>Mbps</em>
+      </div>
+      <div className="res-bar" aria-hidden>
+        <i style={{ width: `${share}%`, background: color }} />
+      </div>
+      <small className="mute">{value !== null && link ? `${Math.round(share)}% of your ${link} Mbps Wi-Fi link` : '\u00a0'}</small>
+    </div>
+  )
+}
+
+function HistoryBars({ tests }: { tests: SpeedResult[] }) {
+  const max = Math.max(1, ...tests.map((t) => Math.max(t.downMbps, t.upMbps)))
+  return (
+    <div className="hbars" role="img" aria-label="Download and upload for each recent test">
+      {tests.map((t) => (
+        <div key={t.at} className="hbar" title={`${Math.round(t.downMbps)} ↓ / ${Math.round(t.upMbps)} ↑ Mbps`}>
+          <i className="d" style={{ height: `${(t.downMbps / max) * 100}%` }} />
+          <i className="u" style={{ height: `${(t.upMbps / max) * 100}%` }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function SpeedTab({ state, now }: { state: AppState; now: number }) {
-  const { speed, connection } = state
+  const { speed, connection, throughput } = state
   const r = speed.last
-  const elapsed = speed.running && speed.startedAt ? Math.max(0, now - speed.startedAt) : 0
-  const progress = speed.running ? Math.min(95, (elapsed / EXPECTED_MS) * 100) : r ? 100 : 0
-  const maxDown = Math.max(connection?.txRate ?? 0, ...speed.history.map((h) => h.downMbps), 1)
+  const running = speed.running
+  const elapsed = running && speed.startedAt ? Math.max(0, now - speed.startedAt) : 0
+  const progress = running ? Math.min(0.95, elapsed / EXPECTED_MS) : r ? 1 : 0
+  const liveMbps = (Math.max(throughput.rxBps, throughput.txBps) * 8) / 1e6
+  const link = connection?.txRate ?? null
+  const rpm = rpmLevel(r?.rpm ?? null)
+  const past = speed.history.slice(0, 20)
 
   return (
-    <div>
-      <div className="sp">
-        <div>
-          <small>Download</small>
-          <div className="big">{r ? Math.round(r.downMbps) : '—'}<em>Mbps</em></div>
+    <div className="speed">
+      <section className="sp-hero">
+        <Dial running={running} progress={progress} liveMbps={liveMbps} seconds={Math.round(elapsed / 1000)} hasResult={!!r} />
+        <div className="sp-results">
+          <div className="sp-pair">
+            <Result label="Download" arrow="↓" value={running ? null : (r?.downMbps ?? null)} color="var(--download)" link={link} />
+            <Result label="Upload" arrow="↑" value={running ? null : (r?.upMbps ?? null)} color="var(--upload)" link={link} />
+          </div>
+          <div className="sp-mini">
+            <div>
+              <small>Idle latency</small>
+              <b>
+                {running || !r?.idleLatencyMs ? <span className="skel-num sm" /> : r.idleLatencyMs}
+                <em>ms</em>
+              </b>
+            </div>
+            <div>
+              <small>Responsiveness under load</small>
+              <b>
+                {running || r?.rpm == null ? <span className="skel-num sm" /> : r.rpm}
+                <em>RPM</em>
+              </b>
+              {rpm && !running && (
+                <span className={`level ${rpm.status === 'good' ? 'ok' : rpm.status === 'fair' ? 'mid' : 'bad'}`}>
+                  <StatusIcon status={rpm.status} /> {rpm.word}
+                </span>
+              )}
+            </div>
+          </div>
+          <p className={speed.error ? 'err' : 'note'}>
+            {speed.error
+              ? `Test failed: ${speed.error}`
+              : running
+                ? 'Measuring download and upload together with Apple’s networkQuality.'
+                : r
+                  ? `${rpmLabel(r.rpm)}. Last tested ${dayTime(r.at, now)}.`
+                  : 'Uses Apple’s built-in networkQuality against Apple’s test servers.'}
+          </p>
         </div>
-        <div>
-          <small>Upload</small>
-          <div className="big">{r ? Math.round(r.upMbps) : '—'}<em>Mbps</em></div>
-        </div>
-        <div>
-          <small>Idle latency</small>
-          <div className="big">{r?.idleLatencyMs ?? '—'}<em>ms</em></div>
-        </div>
-        <div>
-          <small>Responsiveness</small>
-          <div className="big">{r?.rpm ?? '—'}<em>RPM</em></div>
-          <small>{r ? rpmLabel(r.rpm) : 'Round trips per minute while the line is busy'}</small>
-        </div>
-      </div>
-      <div className="prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
-        <span style={{ width: `${progress}%` }} />
-      </div>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className="btn p" disabled={speed.running} onClick={() => void window.wifi.runSpeedTest()}>
-          {speed.running ? 'Testing…' : 'Run speed test'}
-        </button>
-        <span className={speed.error ? 'err' : 'mute'}>
-          {speed.error ? `Test failed: ${speed.error}` : speed.running ? `${speed.phase ?? 'Testing'} ${Math.round(elapsed / 1000)} s` : "Uses Apple's built-in networkQuality against Apple's test servers. Takes about 20 seconds."}
-        </span>
-      </div>
-      {r && !speed.running && (
-        <section className="uses" aria-label="What this connection can handle">
+      </section>
+
+      {r && !running && (
+        <section className="sp-uses" aria-label="What this connection can handle">
           <h3>What this connection can handle</h3>
-          <ul>
+          <div className="chips-row">
             {uses(r).map((u) => (
-              <li key={u.name} className={u.ok ? 'ok' : 'no'}>
+              <span key={u.name} className={`use ${u.ok ? 'ok' : 'no'}`} title={u.why}>
                 <StatusIcon status={u.ok ? 'good' : 'poor'} size={14} />
-                <b>{u.name}</b>
-                <span>{u.ok ? 'Yes' : 'Not reliably'} · {u.why}</span>
+                {u.name}
+              </span>
+            ))}
+          </div>
+          <p className="note">A rough guide from the last test; hover a chip for the requirement.</p>
+        </section>
+      )}
+
+      <section className="sp-history">
+        <div className="ph">
+          <h3>History</h3>
+          <span>{past.length ? `Last ${past.length} test${past.length === 1 ? '' : 's'} · kept 90 days` : 'Kept for 90 days'}</span>
+        </div>
+        {past.length > 1 && <HistoryBars tests={[...past].reverse()} />}
+        {past.length ? (
+          <ul className="sp-rows">
+            {past.slice(0, 6).map((h) => (
+              <li key={h.at}>
+                <span>{dayTime(h.at, now)}</span>
+                <span><b>{Math.round(h.downMbps)}</b> ↓</span>
+                <span><b>{Math.round(h.upMbps)}</b> ↑</span>
+                <span className="mute">{h.idleLatencyMs ?? '—'} ms</span>
               </li>
             ))}
           </ul>
-          <p className="note">A rough guide based on the last test, not a guarantee.</p>
-        </section>
-      )}
-      <div className="ph" style={{ marginTop: 24 }}>
-        <h3>Recent tests</h3>
-        <span>Download, scaled to {connection ? `your ${connection.txRate} Mbps link rate` : 'the fastest test'}</span>
-      </div>
-      {speed.history.length ? (
-        <div className="hist">
-          {speed.history.slice(0, 10).map((h) => (
-            <div key={h.at}>
-              <span>{dayTime(h.at, now)}</span>
-              <span><i style={{ width: `${Math.min(100, (h.downMbps / maxDown) * 100)}%` }} /></span>
-              <span>{Math.round(h.downMbps)} ↓ / {Math.round(h.upMbps)} ↑</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="empty">No tests yet. Results are kept for 90 days.</div>
-      )}
+        ) : (
+          <div className="empty">No tests yet. Press Start to run the first one.</div>
+        )}
+      </section>
     </div>
   )
 }

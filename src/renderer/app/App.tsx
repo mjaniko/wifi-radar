@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { AppState } from '../../shared/types'
 import { TabIcons } from '../components/icons'
 import { useNow, useStored, useWifiState } from '../lib/useWifi'
@@ -39,6 +39,20 @@ export function App() {
   const now = useNow()
   const [tab, setTab] = useStored<Tab>('tab', 'radar', TABS)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const [ink, setInk] = useState<{ x: number; w: number } | null>(null)
+  const ready = state !== null
+
+  // The underline slides between tabs instead of jumping.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = tabsRef.current?.querySelector<HTMLElement>(`#tab-${tab}`)
+      if (el) setInk({ x: el.offsetLeft, w: el.offsetWidth })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [tab, ready])
 
   useEffect(
     () =>
@@ -73,7 +87,7 @@ export function App() {
       <div className="top">
         <LocationBanner status={state.source === 'mock' ? 'authorized' : state.location} />
         <Hero state={state} now={now} compact={tab !== 'radar'} />
-        <div className="tabs" role="tablist" onKeyDown={onTabKey}>
+        <div className="tabs" role="tablist" onKeyDown={onTabKey} ref={tabsRef}>
           {TABS.map((t) => (
             <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)}>
               {TabIcons[t]}
@@ -82,10 +96,11 @@ export function App() {
           ))}
           <span style={{ marginLeft: 'auto' }} />
           <button onClick={() => setSettingsOpen(true)} aria-label="Settings">Settings</button>
+          {ink && <span className="tab-ink" style={{ width: ink.w, transform: `translateX(${ink.x}px)` }} aria-hidden />}
         </div>
       </div>
       <main className="body">
-        <section className={`pane${tab === 'radar' ? ' fill' : ''}`} id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <section key={tab} className={`pane pane-anim${tab === 'radar' ? ' fill' : ''}`} id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {panel(tab, state, now)}
         </section>
       </main>
