@@ -155,9 +155,28 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.15; }
 .spot .x { width: 28px; height: 28px; border-radius: 6px; border: 0; background: none; color: var(--mute); }
 .spot .x:hover { background: var(--card2); color: var(--hot); }
 
-.addr { display: grid; grid-template-columns: 4.6em auto auto; justify-content: start; align-items: center; gap: 2px 8px; font-size: 13px; color: var(--mute); user-select: text; }
+.addr { display: grid; grid-template-columns: 6.2em auto auto; justify-content: start; align-items: center; gap: 2px 8px; font-size: 13px; color: var(--mute); user-select: text; }
 .addr b { color: var(--ink); font-weight: 500; font-size: 13px; }
 .copy { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--mute); font-size: 13px; line-height: 1; padding: 0; }
 .copy:hover { background: var(--card2); color: var(--ink); }
 .big .copy { align-self: center; }
 .link { border: 0; background: none; padding: 0; color: var(--b5); font: inherit; font-size: 13px; }
+
+.ipbig { flex-wrap: nowrap; white-space: nowrap; font-size: 24px; }
+.hint { position: relative; display: inline-grid; place-items: center; width: 15px; height: 15px; padding: 0; margin-left: 3px; vertical-align: 1px; border-radius: 50%; border: 1px solid var(--mute); background: none; color: var(--mute); font: italic 600 10px/1 Georgia, serif; cursor: help; }
+.hint:hover, .hint:focus-visible { color: var(--ink); border-color: var(--ink); }
+.hint::after { content: attr(data-tip); position: absolute; z-index: 20; top: calc(100% + 8px); left: -8px; width: 260px; padding: 8px 10px; border-radius: 8px; background: #0b0f14; border: 1px solid var(--line); box-shadow: 0 10px 30px #0008; color: var(--ink); font: 400 12px/1.45 -apple-system, system-ui, sans-serif; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.hint.r::after { left: auto; right: -8px; }
+.hint:hover::after, .hint:focus-visible::after { opacity: 1; }
+.hero { position: relative; z-index: 2; }
+
+.rwrap { position: relative; }
+.scanning { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.scanning > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 20px; border-radius: 12px; background: rgba(15, 19, 24, 0.82); text-align: center; }
+.scanning small { color: var(--mute); font-size: 12px; }
+.spin { width: 44px; height: 44px; margin-bottom: 6px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--b5); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.skel li { cursor: default; }
+.skel i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--card2) 0%, #2c3642 50%, var(--card2) 100%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
+.skel i.dot { width: 34px; height: 34px; border-radius: 50%; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }

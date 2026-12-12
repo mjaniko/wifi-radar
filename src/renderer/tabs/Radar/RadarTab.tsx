@@ -21,6 +21,7 @@ export function RadarTab({ state }: { state: AppState }) {
   const [showFilters, setShowFilters] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const namesVisible = state.location === 'authorized'
+  const loading = state.lastScanAt === null && state.networks.length === 0
   const wrap = useRef<HTMLDivElement>(null)
   const [side, setSide] = useState(0)
 
@@ -50,6 +51,15 @@ export function RadarTab({ state }: { state: AppState }) {
         </div>
         <div className="rwrap" ref={wrap}>
           <RadarCanvas size={side} networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} lastScanAt={state.lastScanAt} />
+          {loading && (
+            <div className="scanning" role="status">
+              <div>
+                <span className="spin" />
+                <b>Scanning nearby networks…</b>
+                <small>The first scan takes up to 10 seconds.</small>
+              </div>
+            </div>
+          )}
         </div>
         <div className="legend">
           <span><i style={{ borderColor: '#4ade80', background: '#60a5fa' }} />Connected</span>
@@ -69,7 +79,7 @@ export function RadarTab({ state }: { state: AppState }) {
         <div className="ph">
           <h3>Nearby networks</h3>
           <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            {shown.length} found
+            {loading ? 'Scanning…' : `${shown.length} found`}
             <button className="btn" onClick={() => void window.wifi.scanNow()}>Scan now</button>
             <button className="fbtn" aria-expanded={showFilters} aria-label="Filter networks" onClick={() => setShowFilters(!showFilters)}>
               <svg viewBox="0 0 24 24" aria-hidden><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
@@ -86,7 +96,24 @@ export function RadarTab({ state }: { state: AppState }) {
             {namesVisible && <input id="network-search" placeholder="Search name or BSSID" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search networks" />}
           </div>
         )}
-        <NetworkList networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} />
+        {loading ? (
+          <ul className="nl skel" aria-hidden>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <li key={i}>
+                <div className="row">
+                  <i className="dot" />
+                  <span>
+                    <i style={{ width: `${55 - i * 6}%` }} />
+                    <i style={{ width: '38%', marginTop: 8, height: 9 }} />
+                  </span>
+                  <i style={{ width: 54 }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <NetworkList networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} />
+        )}
       </div>
     </div>
   )

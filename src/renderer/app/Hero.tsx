@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AppState } from '../../shared/types'
+import { Hint } from '../components/Hint'
 import { Sparkline, WifiIcon } from '../components/icons'
 import { COLORS, dbm, duration } from '../lib/format'
 
@@ -21,10 +22,22 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   )
 }
 
-function AddressRow({ label, value, fallback, onEnable }: { label: string; value: string | null; fallback?: string; onEnable?: () => void }) {
+const TIPS = {
+  signal: 'How strongly your Mac hears the router, in dBm. Closer to 0 is better: above −55 is excellent, below −75 is weak.',
+  rate: 'The speed your Mac and the router agreed on over the air. Real internet speed is lower; run a speed test to measure it.',
+  snr: 'How far the signal stands above background radio noise. Above 40 dB is excellent; below 20 dB causes slowdowns and drops.',
+  ip: "This Mac's address on your local network. Other devices at home use it to reach this Mac.",
+  router: "Your router's local address, also called the gateway. Open it in a browser to reach the router's settings.",
+  external: 'The address websites see for your whole network, given by your internet provider. Looked up through api.ipify.org.',
+  quality: 'Based on signal strength: Excellent above −55 dBm, Good above −65, Fair above −75, otherwise Weak.'
+}
+
+function AddressRow({ label, tip, value, fallback, onEnable }: { label: string; tip: string; value: string | null; fallback?: string; onEnable?: () => void }) {
   return (
     <div className="addr">
-      <span>{label}</span>
+      <span>
+        {label} <Hint text={tip} align="right" />
+      </span>
       {value ? (
         <>
           <b className="mono">{value}</b>
@@ -59,8 +72,14 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
             <WifiIcon color={COLORS.mute} size={26} lit={0} />
           </span>
           <div>
-            <h2>{state.wifiOn ? 'Not connected' : 'Wi-Fi is off'}</h2>
-            <p>{state.wifiOn ? 'Nearby networks are still scanned below.' : 'Turn Wi-Fi on in Control Center to scan.'}</p>
+            <h2>{state.lastScanAt === null ? 'Looking for your network…' : state.wifiOn ? 'Not connected' : 'Wi-Fi is off'}</h2>
+            <p>
+              {state.lastScanAt === null
+                ? 'Starting the Wi-Fi scanner.'
+                : state.wifiOn
+                  ? 'Nearby networks are still scanned below.'
+                  : 'Turn Wi-Fi on in Control Center to scan.'}
+            </p>
           </div>
         </div>
       </section>
@@ -80,11 +99,13 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
           <h2>{name}</h2>
           <p>{parts.join(' · ')}</p>
         </div>
-        <span className={pillClass[c.quality]}>{c.quality}</span>
+        <span className={pillClass[c.quality]}>
+          {c.quality} <Hint text={TIPS.quality} align="right" />
+        </span>
       </div>
       <div className="stats">
         <div>
-          <small>Signal strength</small>
+          <small>Signal strength <Hint text={TIPS.signal} /></small>
           <div className="big g">
             {dbm(c.rssi)}
             <em>dBm</em>
@@ -93,7 +114,7 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
           <small>{steadiness(values, now, recent[0]?.at)}</small>
         </div>
         <div>
-          <small>Link rate</small>
+          <small>Link rate <Hint text={TIPS.rate} /></small>
           <div className="big">
             {c.txRate}
             <em>Mbps</em>
@@ -101,7 +122,7 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
           <small>{[c.standard, c.width && `${c.width} MHz`].filter(Boolean).join(' · ') || '—'}</small>
         </div>
         <div>
-          <small>Signal-to-noise</small>
+          <small>Signal-to-noise <Hint text={TIPS.snr} /></small>
           <div className="big">
             {c.snr}
             <em>dB</em>
@@ -109,14 +130,15 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
           <small>Noise floor {dbm(c.noise)} dBm</small>
         </div>
         <div>
-          <small>IP address (this Mac)</small>
-          <div className="big">
+          <small>IP address (this Mac) <Hint text={TIPS.ip} align="right" /></small>
+          <div className="big ipbig">
             {state.net.ip ?? '—'}
             {state.net.ip && <CopyButton value={state.net.ip} label="this Mac's IP" />}
           </div>
-          <AddressRow label="Router" value={state.net.router} />
+          <AddressRow label="Router" tip={TIPS.router} value={state.net.router} />
           <AddressRow
             label="External"
+            tip={TIPS.external}
             value={state.net.publicIp}
             fallback={state.settings.publicIp ? 'Looking up…' : undefined}
             onEnable={state.settings.publicIp ? undefined : () => void window.wifi.setSettings({ publicIp: true })}
