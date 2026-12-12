@@ -1,0 +1,16 @@
+{
+  "base_rtt": 90.45,
+  "dl_bytes_transferred": 96151557,
+  "dl_flows": 9,
+  "dl_responsiveness": 151.23,
+  "dl_throughput": 58324344,
+  "interface_name": "en0",
+  "ul_bytes_transferred": 162070527,
+  "ul_flows": 16,
+  "ul_responsiveness": 235.02,
+  "ul_throughput": 73359528,
+  "il_h2_req_resp": [
+    82.5,
+    83.6
+  ]
+}

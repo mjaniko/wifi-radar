@@ -1,35 +1,87 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, session } from 'electron'
+import { IPC } from '../shared/ipc'
+import type { UiCommand } from '../shared/types'
+import { registerIpc } from './ipc'
+import { Engine } from './services/engine'
+import { HelperClient } from './services/helper'
+import { MockSource, mockSystem } from './services/mock'
+import * as system from './services/system'
 
-function createWindow(): BrowserWindow {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 900,
-    minWidth: 760,
-    minHeight: 600,
-    title: 'Wi-Fi Radar',
-    titleBarStyle: 'hiddenInset',
-    backgroundColor: '#151a21',
-    show: false,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      sandbox: true
-    }
+let mainWindow: BrowserWindow | null = null
+let quitting = false
+
+function helperPath(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'bin', 'wifi-scanner') : join(app.getAppPath(), 'resources', 'bin', 'wifi-scanner')
+}
+
+function createEngine(): Engine {
+  const bin = helperPath()
+  const mock = process.env.WIFI_RADAR_MOCK === '1' || process.platform !== 'darwin' || !existsSync(bin)
+  return new Engine({
+    source: mock ? new MockSource() : new HelperClient(bin),
+    system: mock ? mockSystem() : system,
+    dataDir: join(app.getPath('userData'), 'history')
   })
-  win.once('ready-to-show', () => win.show())
-  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
-  return win
+}
+
+function loadPage(win: BrowserWindow, page: 'index' | 'menubar'): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (devUrl) void win.loadURL(`${devUrl}/${page}.html`)
+  else void win.loadFile(join(__dirname, `../renderer/${page}.html`))
+}
+
+function showMain(command?: UiCommand): BrowserWindow {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = new BrowserWindow({
+      width: 1280,
+      height: 900,
+      minWidth: 760,
+      minHeight: 600,
+      title: 'Wi-Fi Radar',
+      titleBarStyle: 'hiddenInset',
+      backgroundColor: '#151a21',
+      show: false,
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
+    })
+    mainWindow.once('ready-to-show', () => mainWindow?.show())
+    // Closing hides the window; the app keeps running in the menu bar.
+    mainWindow.on('close', (e) => {
+      if (quitting) return
+      e.preventDefault()
+      mainWindow?.hide()
+    })
+    loadPage(mainWindow, 'index')
+  } else {
+    mainWindow.show()
+    mainWindow.focus()
+  }
+  if (command) {
+    const send = () => mainWindow?.webContents.send(IPC.command, command)
+    if (mainWindow.webContents.isLoading()) mainWindow.webContents.once('did-finish-load', send)
+    else send()
+  }
+  return mainWindow
 }
 
 void app.whenReady().then(() => {
-  createWindow()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
+  // Lets the renderer's geolocation call trigger the macOS Location prompt for this app.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'geolocation'))
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'geolocation')
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  const engine = createEngine()
+  registerIpc(engine, {
+    openMain: () => showMain(),
+    openSettings: () => showMain('open-settings'),
+    quit: () => app.quit()
+  })
+  engine.start()
+  showMain()
+
+  app.on('activate', () => showMain())
+  app.on('before-quit', () => {
+    quitting = true
+    engine.stop()
+  })
 })

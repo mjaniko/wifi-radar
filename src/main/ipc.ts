@@ -1,0 +1,33 @@
+import { BrowserWindow, clipboard, ipcMain, shell } from 'electron'
+import { IPC } from '../shared/ipc'
+import type { Settings } from '../shared/types'
+import type { Engine } from './services/engine'
+
+export interface WindowHooks {
+  openMain(): void
+  openSettings(): void
+  quit(): void
+}
+
+const LOCATION_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices'
+
+export function registerIpc(engine: Engine, hooks: WindowHooks): void {
+  ipcMain.handle(IPC.getState, () => engine.state)
+  ipcMain.handle(IPC.scanNow, () => engine.scanNow())
+  ipcMain.handle(IPC.speedTest, () => engine.runSpeedTest())
+  ipcMain.handle(IPC.recordSpot, (_e, name: unknown) => void engine.recordSpot(String(name ?? '')))
+  ipcMain.handle(IPC.deleteSpot, (_e, id: unknown) => engine.deleteSpot(String(id)))
+  ipcMain.handle(IPC.setSettings, (_e, patch: unknown) => engine.setSettings((patch ?? {}) as Partial<Settings>))
+  ipcMain.handle(IPC.requestLocation, () => engine.requestLocation())
+  ipcMain.on(IPC.copy, (_e, text: unknown) => clipboard.writeText(String(text).slice(0, 200)))
+  ipcMain.on(IPC.openMain, () => hooks.openMain())
+  ipcMain.on(IPC.openSettings, () => hooks.openSettings())
+  ipcMain.on(IPC.openLocationSettings, () => void shell.openExternal(LOCATION_SETTINGS))
+  ipcMain.on(IPC.quit, () => hooks.quit())
+
+  engine.on('state', (state) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed() && win.isVisible()) win.webContents.send(IPC.state, state)
+    }
+  })
+}

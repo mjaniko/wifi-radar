@@ -1,3 +1,28 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { IPC } from '../shared/ipc'
+import type { AppState, Settings, UiCommand, WifiApi } from '../shared/types'
 
-contextBridge.exposeInMainWorld('platform', process.platform)
+function listen<T>(channel: string, cb: (value: T) => void): () => void {
+  const handler = (_e: IpcRendererEvent, value: T) => cb(value)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+const api: WifiApi = {
+  getState: () => ipcRenderer.invoke(IPC.getState) as Promise<AppState>,
+  onState: (cb) => listen<AppState>(IPC.state, cb),
+  onCommand: (cb) => listen<UiCommand>(IPC.command, cb),
+  scanNow: () => ipcRenderer.invoke(IPC.scanNow),
+  runSpeedTest: () => ipcRenderer.invoke(IPC.speedTest),
+  recordSpot: (name: string) => ipcRenderer.invoke(IPC.recordSpot, name),
+  deleteSpot: (id: string) => ipcRenderer.invoke(IPC.deleteSpot, id),
+  setSettings: (patch: Partial<Settings>) => ipcRenderer.invoke(IPC.setSettings, patch),
+  copy: (text: string) => ipcRenderer.send(IPC.copy, text),
+  openMain: () => ipcRenderer.send(IPC.openMain),
+  openSettings: () => ipcRenderer.send(IPC.openSettings),
+  openLocationSettings: () => ipcRenderer.send(IPC.openLocationSettings),
+  requestLocation: () => ipcRenderer.invoke(IPC.requestLocation),
+  quit: () => ipcRenderer.send(IPC.quit)
+}
+
+contextBridge.exposeInMainWorld('wifi', api)

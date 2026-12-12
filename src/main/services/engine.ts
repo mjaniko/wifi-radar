@@ -1,0 +1,360 @@
+import { EventEmitter } from 'node:events'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { classifySecurity } from '../../shared/security'
+import { phyInfo, quality } from '../../shared/signal'
+import type {
+  AppEvent, AppState, Connection, LocationAuth, RawConnection, RawNetwork, Settings, SignalSample, SpeedResult, SurveySpot
+} from '../../shared/types'
+import type { Counters } from './parse'
+import type { WifiSource } from './helper'
+import { EventDetector } from './events'
+import { JsonFile, JsonlStore } from './store'
+import { NetworkTracker } from './tracker'
+
+export interface SystemApi {
+  readCounters(iface: string): Promise<Counters | null>
+  readRoute(): Promise<{ gateway: string | null; iface: string | null }>
+  readDns(): Promise<string[]>
+  readIPv4(iface: string): string | null
+  ping(host: string): Promise<number | null>
+  runNetworkQuality(): Promise<SpeedResult>
+  fetchPublicIp(): Promise<string | null>
+}
+
+export const DEFAULT_SETTINGS: Settings = { publicIp: false, pingHost: '1.1.1.1', notifications: true, pathLossExponent: 3 }
+
+const DAY = 86_400_000
+const KEEP_MS = 7 * DAY
+const SIGNAL_WINDOW_MS = 30 * 60_000
+const SIGNAL_EVERY_MS = 5000
+const SIGNAL_PERSIST_EVERY_MS = 30_000
+const MAX_EVENTS = 200
+const HOST_RE = /^[a-zA-Z0-9][a-zA-Z0-9.:-]{0,252}$/
+
+export function toConnection(raw: RawConnection | null, since: number): Connection | null {
+  if (!raw || !raw.powerOn || raw.channel === null) return null
+  const noise = raw.noise || -95
+  const { standard, generation } = phyInfo(raw.phyMode, raw.band)
+  return {
+    ssid: raw.ssid,
+    bssid: raw.bssid,
+    rssi: raw.rssi,
+    noise,
+    snr: raw.rssi - noise,
+    txRate: Math.round(raw.txRate),
+    standard,
+    generation,
+    channel: raw.channel,
+    band: raw.band,
+    width: raw.width,
+    security: raw.security ? classifySecurity([raw.security]) : null,
+    quality: quality(raw.rssi),
+    connectedSince: since
+  }
+}
+
+export function sanitizeSettings(current: Settings, patch: Partial<Settings>): Settings {
+  const next = { ...current }
+  if (typeof patch.publicIp === 'boolean') next.publicIp = patch.publicIp
+  if (typeof patch.notifications === 'boolean') next.notifications = patch.notifications
+  if (typeof patch.pingHost === 'string' && HOST_RE.test(patch.pingHost.trim())) next.pingHost = patch.pingHost.trim()
+  if (typeof patch.pathLossExponent === 'number' && Number.isFinite(patch.pathLossExponent))
+    next.pathLossExponent = Math.min(4, Math.max(2, Math.round(patch.pathLossExponent * 10) / 10))
+  return next
+}
+
+export interface EngineOptions {
+  source: WifiSource
+  system: SystemApi
+  dataDir: string
+  now?: () => number
+}
+
+/** Owns every timer and the AppState the windows render; emits 'state' and 'app-event'. */
+export class Engine extends EventEmitter {
+  readonly state: AppState
+  private readonly src: WifiSource
+  private readonly sys: SystemApi
+  private readonly now: () => number
+  private readonly tracker = new NetworkTracker()
+  private readonly detector = new EventDetector()
+  private readonly stores
+  private known = new Set<string>()
+  private rawConn: RawConnection | null = null
+  private connKey: string | null = null
+  private connectedSince = 0
+  private counters: { c: Counters; at: number } | null = null
+  private timers: NodeJS.Timeout[] = []
+  private busy = new Set<string>()
+  private lastSignalAt = 0
+  private lastSignalPersistAt = 0
+  private emitQueued = false
+
+  constructor(opts: EngineOptions) {
+    super()
+    this.src = opts.source
+    this.sys = opts.system
+    this.now = opts.now ?? Date.now
+    const dir = opts.dataDir
+    this.stores = {
+      events: new JsonlStore<AppEvent>(join(dir, 'events.jsonl'), KEEP_MS),
+      speed: new JsonlStore<SpeedResult>(join(dir, 'speed.jsonl'), 90 * DAY),
+      signal: new JsonlStore<SignalSample>(join(dir, 'signal.jsonl'), KEEP_MS),
+      survey: new JsonFile<SurveySpot[]>(join(dir, 'survey.json')),
+      settings: new JsonFile<Settings>(join(dir, 'settings.json'))
+    }
+    const now = this.now()
+    const speedHistory = this.stores.speed.load(now).sort((a, b) => b.at - a.at)
+    this.state = {
+      source: this.src.kind,
+      location: 'unknown',
+      wifiOn: true,
+      networks: [],
+      connection: null,
+      net: { interface: 'en0', ip: null, router: null, dns: [], publicIp: null },
+      throughput: { rxBps: 0, txBps: 0 },
+      ping: { routerMs: null, internetMs: null },
+      lastScanAt: null,
+      speed: { last: speedHistory[0] ?? null, history: speedHistory.slice(0, 20), running: false, phase: null, error: null },
+      signal: this.stores.signal.load(now).filter((s) => now - s.at <= SIGNAL_WINDOW_MS),
+      events: this.stores.events.load(now).sort((a, b) => b.at - a.at).slice(0, MAX_EVENTS),
+      survey: this.stores.survey.readArray<SurveySpot>(),
+      settings: sanitizeSettings(DEFAULT_SETTINGS, this.stores.settings.read(DEFAULT_SETTINGS)),
+      error: null
+    }
+  }
+
+  start(): void {
+    this.src.on('event', (name: string, payload: Record<string, unknown>) => {
+      if (name === 'location' && typeof payload.status === 'string') this.setLocation(payload.status as LocationAuth)
+      if (name === 'ready') void this.onReady()
+    })
+    this.src.on('error', (err: Error) => this.setError(err.message))
+    this.src.start()
+    this.every(1000, 'conn', () => this.pollConnection())
+    this.every(1000, 'tput', () => this.pollThroughput())
+    this.every(5000, 'scan', () => this.scan())
+    this.every(10_000, 'ping', () => this.pollPing())
+    this.every(30_000, 'net', () => this.pollNetInfo())
+    this.every(60_000, 'known', () => this.pollKnown())
+    this.every(10_000, 'auth', () => (this.state.location === 'authorized' ? Promise.resolve() : this.pollAuth()))
+    this.every(5 * 60_000, 'pubip', () => this.pollPublicIp())
+  }
+
+  stop(): void {
+    for (const t of this.timers) clearInterval(t)
+    this.timers = []
+    this.src.stop()
+  }
+
+  scanNow(): Promise<void> {
+    return this.guard('scan', () => this.scan())
+  }
+
+  requestLocation(): Promise<void> {
+    return this.src.request<LocationAuth>('request-auth').then((s) => this.setLocation(s), () => {})
+  }
+
+  async runSpeedTest(): Promise<void> {
+    if (this.state.speed.running) return
+    this.state.speed = { ...this.state.speed, running: true, phase: 'Measuring download and upload…', error: null }
+    this.queueEmit()
+    try {
+      const result = await this.sys.runNetworkQuality()
+      this.stores.speed.append(result)
+      this.state.speed = { last: result, history: [result, ...this.state.speed.history].slice(0, 20), running: false, phase: null, error: null }
+      this.addEvents([{ at: result.at, kind: 'speed-test', text: `Speed test: ${Math.round(result.downMbps)} ↓ / ${Math.round(result.upMbps)} ↑ Mbps`, warn: false }])
+    } catch (err) {
+      this.state.speed = { ...this.state.speed, running: false, phase: null, error: (err as Error).message }
+    }
+    this.queueEmit()
+  }
+
+  recordSpot(name: string): SurveySpot | null {
+    const conn = this.state.connection
+    if (!conn) return null
+    const spot: SurveySpot = {
+      id: randomUUID(),
+      at: this.now(),
+      name: name.trim().slice(0, 40) || `Spot ${this.state.survey.length + 1}`,
+      ssid: conn.ssid,
+      rssi: conn.rssi,
+      txRate: conn.txRate,
+      pingMs: this.state.ping.routerMs
+    }
+    this.state.survey = [spot, ...this.state.survey]
+    this.stores.survey.write(this.state.survey)
+    this.queueEmit()
+    return spot
+  }
+
+  deleteSpot(id: string): void {
+    this.state.survey = this.state.survey.filter((s) => s.id !== id)
+    this.stores.survey.write(this.state.survey)
+    this.queueEmit()
+  }
+
+  setSettings(patch: Partial<Settings>): void {
+    const before = this.state.settings
+    this.state.settings = sanitizeSettings(before, patch)
+    this.stores.settings.write(this.state.settings)
+    if (!this.state.settings.publicIp) this.state.net = { ...this.state.net, publicIp: null }
+    else if (!before.publicIp) void this.pollPublicIp()
+    this.refreshNetworks()
+    this.queueEmit()
+  }
+
+  private async onReady(): Promise<void> {
+    await this.pollAuth()
+    if (this.state.location === 'notDetermined') await this.requestLocation()
+    await Promise.all([this.pollKnown(), this.pollConnection(), this.pollNetInfo()])
+    await this.guard('scan', () => this.scan())
+  }
+
+  private every(ms: number, key: string, fn: () => Promise<void>): void {
+    this.timers.push(setInterval(() => void this.guard(key, fn), ms))
+  }
+
+  private async guard(key: string, fn: () => Promise<void>): Promise<void> {
+    if (this.busy.has(key)) return
+    this.busy.add(key)
+    try {
+      await fn()
+    } catch (err) {
+      this.setError((err as Error).message)
+    } finally {
+      this.busy.delete(key)
+    }
+  }
+
+  private async scan(): Promise<void> {
+    const raw = await this.src.request<RawNetwork[]>('scan', 20_000)
+    const now = this.now()
+    this.tracker.update(raw, now)
+    this.state.lastScanAt = now
+    this.state.error = null
+    this.refreshNetworks()
+    this.addEvents(this.detector.onScan(this.state.networks, now))
+    this.queueEmit()
+  }
+
+  private async pollConnection(): Promise<void> {
+    const raw = await this.src.request<RawConnection>('current', 5000)
+    const now = this.now()
+    this.rawConn = raw
+    this.state.wifiOn = raw.powerOn
+    this.state.net = { ...this.state.net, interface: raw.interface }
+    const key = raw.powerOn && raw.channel !== null ? `${raw.ssid ?? ''}|${raw.channel}|${raw.band}` : null
+    const changed = key !== this.connKey
+    if (changed && (key === null || this.connKey === null || raw.ssid !== this.state.connection?.ssid)) this.connectedSince = now
+    this.connKey = key
+    this.state.connection = toConnection(raw, this.connectedSince)
+    this.addEvents(this.detector.onConnection(this.state.connection, now))
+    if (this.state.connection && now - this.lastSignalAt >= SIGNAL_EVERY_MS) {
+      const sample = { at: now, rssi: this.state.connection.rssi }
+      this.lastSignalAt = now
+      this.state.signal = [...this.state.signal.filter((s) => now - s.at <= SIGNAL_WINDOW_MS), sample]
+      if (now - this.lastSignalPersistAt >= SIGNAL_PERSIST_EVERY_MS) {
+        this.lastSignalPersistAt = now
+        this.stores.signal.append(sample)
+      }
+    }
+    this.refreshNetworks()
+    if (changed) void this.guard('net', () => this.pollNetInfo())
+    this.queueEmit()
+  }
+
+  private async pollThroughput(): Promise<void> {
+    const c = await this.sys.readCounters(this.state.net.interface)
+    const now = this.now()
+    if (!c) return
+    const prev = this.counters
+    this.counters = { c, at: now }
+    if (!prev || now <= prev.at) return
+    const secs = (now - prev.at) / 1000
+    this.state.throughput = {
+      rxBps: Math.max(0, Math.round((c.rx - prev.c.rx) / secs)),
+      txBps: Math.max(0, Math.round((c.tx - prev.c.tx) / secs))
+    }
+    this.queueEmit()
+  }
+
+  private async pollPing(): Promise<void> {
+    const router = this.state.net.router
+    const [routerMs, internetMs] = await Promise.all([
+      router ? this.sys.ping(router) : Promise.resolve(null),
+      this.sys.ping(this.state.settings.pingHost)
+    ])
+    this.state.ping = { routerMs, internetMs }
+    this.queueEmit()
+  }
+
+  private async pollNetInfo(): Promise<void> {
+    const [route, dns] = await Promise.all([this.sys.readRoute(), this.sys.readDns()])
+    const iface = this.state.net.interface
+    this.state.net = {
+      ...this.state.net,
+      ip: this.sys.readIPv4(iface),
+      router: route.iface === iface || route.iface === null ? route.gateway : this.state.net.router,
+      dns
+    }
+    this.queueEmit()
+  }
+
+  private async pollKnown(): Promise<void> {
+    const ssids = await this.src.request<string[]>('known', 5000)
+    this.known = new Set(ssids)
+    this.refreshNetworks()
+  }
+
+  private async pollAuth(): Promise<void> {
+    this.setLocation(await this.src.request<LocationAuth>('auth', 5000))
+  }
+
+  private async pollPublicIp(): Promise<void> {
+    if (!this.state.settings.publicIp) return
+    this.state.net = { ...this.state.net, publicIp: await this.sys.fetchPublicIp() }
+    this.queueEmit()
+  }
+
+  private setLocation(status: LocationAuth): void {
+    if (status === this.state.location) return
+    const gained = status === 'authorized' && this.state.location !== 'unknown'
+    this.state.location = status
+    // Ids switch from fallback keys to BSSIDs once names are visible, so start the list fresh.
+    if (gained) {
+      this.tracker.clear()
+      void this.guard('scan', () => this.scan())
+    }
+    this.queueEmit()
+  }
+
+  private refreshNetworks(): void {
+    this.state.networks = this.tracker.list({ connection: this.rawConn, known: this.known, exponent: this.state.settings.pathLossExponent })
+  }
+
+  private addEvents(events: AppEvent[]): void {
+    if (!events.length) return
+    for (const e of events) {
+      this.stores.events.append(e)
+      this.emit('app-event', e)
+    }
+    this.state.events = [...events.reverse(), ...this.state.events].slice(0, MAX_EVENTS)
+    this.queueEmit()
+  }
+
+  private setError(message: string): void {
+    this.state.error = message
+    this.queueEmit()
+  }
+
+  private queueEmit(): void {
+    if (this.emitQueued) return
+    this.emitQueued = true
+    setImmediate(() => {
+      this.emitQueued = false
+      this.emit('state', this.state)
+    })
+  }
+}

@@ -1,0 +1,70 @@
+import { EventEmitter } from 'node:events'
+import type { RawConnection, RawNetwork, SpeedResult } from '../../shared/types'
+import type { WifiSource } from './helper'
+import type { SystemApi } from './engine'
+
+const SAMPLE: RawNetwork[] = [
+  { ssid: 'Home-5G', bssid: 'a4:2b:b0:11:3c:01', rssi: -44, noise: -92, channel: 36, band: '5', width: 80, security: ['wpa3Personal'] },
+  { ssid: 'Home', bssid: 'a4:2b:b0:11:3c:00', rssi: -52, noise: -90, channel: 6, band: '2.4', width: 20, security: ['wpa2Personal'] },
+  { ssid: 'Office_6E', bssid: '5c:e9:31:aa:02:7f', rssi: -63, noise: -95, channel: 37, band: '6', width: 160, security: ['wpa3Personal'] },
+  { ssid: 'DIRECT-42-Printer', bssid: '9e:1a:7c:40:55:12', rssi: -66, noise: -90, channel: 1, band: '2.4', width: 20, security: ['wpa2Personal'] },
+  { ssid: 'Cafe Guest', bssid: 'e8:48:b8:09:21:c4', rssi: -71, noise: -89, channel: 11, band: '2.4', width: 20, security: ['none'] },
+  { ssid: 'eduroam', bssid: '00:3a:9a:5d:e1:30', rssi: -74, noise: -93, channel: 100, band: '5', width: 40, security: ['wpa2Enterprise'] },
+  { ssid: 'Neighbor_5', bssid: '10:7b:44:c2:9f:6a', rssi: -78, noise: -93, channel: 149, band: '5', width: 80, security: ['wpa2Personal'] },
+  { ssid: null, bssid: 'f2:9f:c2:18:aa:0b', rssi: -80, noise: -90, channel: 6, band: '2.4', width: 20, security: ['wpa2Personal'] },
+  { ssid: 'OldRouter', bssid: '00:14:bf:3e:77:90', rssi: -83, noise: -90, channel: 3, band: '2.4', width: 20, security: ['wep'] }
+]
+
+const jitter = (v: number, by: number) => Math.round(v + (Math.random() * 2 - 1) * by)
+
+/** Stand-in for the Swift helper so the UI can be developed off macOS or without Wi-Fi. */
+export class MockSource extends EventEmitter implements WifiSource {
+  readonly kind = 'mock'
+  private rssi = -44
+
+  start(): void {
+    setTimeout(() => this.emit('event', 'ready', { location: 'authorized' }), 0)
+  }
+
+  stop(): void {}
+
+  async request<T>(cmd: string): Promise<T> {
+    switch (cmd) {
+      case 'scan':
+        await new Promise((r) => setTimeout(r, 400))
+        return SAMPLE.map((n) => ({ ...n, rssi: jitter(n.rssi, 3) })) as T
+      case 'current': {
+        this.rssi = Math.max(-52, Math.min(-40, jitter(this.rssi, 1)))
+        const conn: RawConnection = {
+          interface: 'en0', powerOn: true, ssid: 'Home-5G', bssid: 'a4:2b:b0:11:3c:01', rssi: this.rssi, noise: -92,
+          txRate: Math.random() < 0.8 ? 1201 : 1081, phyMode: '11ax', channel: 36, band: '5', width: 80, security: 'wpa3Personal', txPower: 20
+        }
+        return conn as T
+      }
+      case 'known':
+        return ['Home-5G', 'Home', 'Office_6E', 'Cafe Guest', 'eduroam'] as T
+      case 'auth':
+      case 'request-auth':
+        return 'authorized' as T
+      default:
+        throw new Error(`Unknown command: ${cmd}`)
+    }
+  }
+}
+
+export function mockSystem(): SystemApi {
+  let rx = 0
+  let tx = 0
+  return {
+    readCounters: async () => ({ rx: (rx += 2000 + Math.random() * 30_000), tx: (tx += 1000 + Math.random() * 8000) }),
+    readRoute: async () => ({ gateway: '192.168.1.1', iface: 'en0' }),
+    readDns: async () => ['192.168.1.1'],
+    readIPv4: () => '192.168.1.23',
+    ping: async (host) => (host === '192.168.1.1' ? 3 : 16) + Math.round(Math.random() * 3),
+    runNetworkQuality: async (): Promise<SpeedResult> => {
+      await new Promise((r) => setTimeout(r, 3000))
+      return { at: Date.now(), downMbps: 360 + Math.round(Math.random() * 60), upMbps: 84 + Math.round(Math.random() * 12), idleLatencyMs: 14, rpm: 1840 }
+    },
+    fetchPublicIp: async () => '203.0.113.42'
+  }
+}

@@ -177,5 +177,7 @@ export interface WifiApi {
   copy(text: string): void
   openMain(): void
   openSettings(): void
+  openLocationSettings(): void
+  requestLocation(): Promise<void>
   quit(): void
 }
