@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wi-Fi radar build plan</title>
+<meta name="claude:search" content="A build plan for a macOS Electron app that scans nearby Wi-Fi networks and shows them on a round signal radar, with tabs for channels, speed tests, monitoring and a room-by-room survey, plus a menu bar widget for the connected network. It includes a clickable dark mock-up of the app, the data sources, folder structure and milestones. Resembles a network analyzer or Wi-Fi scanner dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1318;--win:#151a21;--card:#1b222b;--card2:#202833;--line:#2a333e;--ink:#e8edf2;--mute:#8d99a7;--ok:#4ade80;--b24:#f5a524;--b5:#60a5fa;--b6:#a78bfa;--hot:#f87171;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.1;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(32px,4.6vw,50px);font-weight:700;max-width:22ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:16px}
+h3{font-size:16px}
+p{margin:0 0 12px;max-width:70ch}
+code{font-family:var(--mono);font-size:13.5px;color:#bcd3ff;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--b5);outline-offset:2px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:#131820}
+.lede{font-size:18px;color:var(--mute);margin-top:14px}
+.ask{display:inline-flex;gap:8px;align-items:center;margin-top:8px;font-size:15px;color:var(--ok)}
+.ask::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+nav.scroll{display:flex;gap:20px;padding:12px max(4vw,16px);border-block:1px solid var(--line);font-size:15px;background:var(--bg)}
+nav a{color:var(--mute);text-decoration:none;white-space:nowrap}nav a:hover{color:var(--ink)}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+
+/* stage: window + menubar */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;margin-top:28px;align-items:start}
+@media(max-width:1500px){.stage{grid-template-columns:minmax(0,1fr)}.stage>div:last-child{max-width:380px}}
+.win{border:1px solid var(--line);border-radius:14px;background:var(--win);overflow:hidden;box-shadow:0 40px 80px -40px #000}
+.tb{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tb b{font-weight:600}
+.live{justify-self:end;display:flex;gap:6px;align-items:center;color:var(--mute);font-size:13px}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.inner{padding:clamp(12px,2vw,24px)}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.hh{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.ico{width:48px;height:48px;border-radius:10px;background:#1f3a2a;display:grid;place-items:center;flex:none}
+.hh h3{font-size:clamp(22px,2.6vw,28px);font-weight:700}
+.hh p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.pill{margin-left:auto;display:inline-flex;gap:6px;align-items:center;background:#1f3a2a;color:var(--ok);font-weight:600;font-size:14px;padding:5px 12px;border-radius:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-top:18px}
+.stats small{display:block;color:var(--mute);font-size:13px}
+.big{font-size:clamp(24px,2.8vw,36px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.big em{font-style:normal;font-size:14px;color:var(--mute);font-weight:500}
+.big.g{color:var(--ok)}
+#spark{width:100px;height:26px}
+
+.tabs{display:flex;gap:4px;margin-top:20px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{display:flex;gap:7px;align-items:center;min-height:44px;padding:0 14px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);font-weight:500;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--b5);border-color:var(--b5)}
+.tabs svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+.pane{padding-top:18px}
+.pane[hidden]{display:none}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.ph h3{font-size:16px}.ph span{color:var(--mute);font-size:13px}
+
+.rgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.rgrid{grid-template-columns:minmax(0,1fr)}}
+#cv{width:100%;aspect-ratio:1;display:block;max-width:620px;margin:0 auto;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:13px;color:var(--mute);margin-top:6px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:12px;height:12px;border-radius:50%;border:2px solid var(--mute)}
+.fbtn{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.fbtn svg{width:16px;height:16px;stroke:var(--ink);fill:none;stroke-width:1.8}
+.fbtn[aria-expanded=true]{border-color:var(--b5)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips[hidden]{display:none}
+.chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.nl{list-style:none;margin:0;padding:0 4px 0 0;display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto}
+.nl li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.nl li[aria-selected=true]{border-color:#2f6f49;background:#18261f}
+.row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center}
+.bi{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:2px solid}
+.bi svg{width:16px;height:16px}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.tag{font-size:12px;font-weight:500;padding:1px 6px;border-radius:5px;margin-left:6px;border:1px solid var(--line);color:var(--mute)}
+.tag.c{color:var(--ok);border:0;padding:0}.tag.o{color:var(--hot);border-color:#5a2a2a;background:#2a1717}
+.db{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
+.bars{display:flex;gap:2px;justify-content:flex-end;align-items:flex-end;height:14px;margin-top:3px}
+.bars i{width:4px;background:var(--line);border-radius:1px}
+.dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 14px;margin:12px 0 2px 46px;font-size:14px}
+.dl dt{color:var(--mute)}.dl dd{margin:0}
+.dl .m{font-family:var(--mono);font-size:13px}
+@media(max-width:500px){.dl{margin-left:0}}
+
+.cols{display:flex;gap:4px;align-items:flex-end;height:180px;padding-top:10px;border-bottom:1px solid var(--line)}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+.cols b{width:100%;border-radius:4px 4px 0 0;background:var(--b24);min-height:2px}
+.cols small{font-size:13px;color:var(--mute)}
+.cols.five b{background:var(--b5)}
+.clab{display:flex;gap:4px}.clab span{flex:1;text-align:center;font-size:13px;color:var(--mute)}
+.rec{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.rec b{color:var(--ok)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+
+.sp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.sp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sp div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.sp small{color:var(--mute);font-size:13px}
+.prog{height:6px;border-radius:3px;background:var(--line);margin:14px 0;overflow:hidden}
+.prog span{display:block;height:100%;width:0;background:var(--b5)}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card2);font-weight:600;font-size:14px}
+.btn.p{background:var(--b5);color:#0b1220;border-color:var(--b5)}
+.hist{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.hist div{display:grid;grid-template-columns:4em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums}
+.hist i{display:block;height:8px;border-radius:4px;background:var(--b5)}
+.hist span:last-child{text-align:right;color:var(--mute)}
+
+#mon{width:100%;height:220px;display:block}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--mute);font-variant-numeric:tabular-nums}
+.log .w{color:var(--hot)}
+.kv{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.kv b{color:var(--ink);font-size:18px;display:block}
+
+.sform{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.sform input{flex:1 1 200px;min-height:44px;font:inherit;font-size:16px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.spots{display:flex;flex-direction:column;gap:8px}
+.spots div{display:grid;grid-template-columns:9em minmax(0,1fr) 5.5em;gap:12px;align-items:center;font-size:14px}
+.spots i{display:block;height:12px;border-radius:6px}
+.spots span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+.foot{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.foot .d{color:var(--b5)}.foot .u{color:var(--b5)}
+.foot .sp2{margin-left:auto}
+
+/* menubar */
+.mb{border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#2a3442,#1a2029);border:1px solid var(--line)}
+.mbar{display:flex;justify-content:flex-end;gap:14px;padding:6px 12px;font-size:13px;background:#10151b}
+.mbar b{background:#2a333e;border-radius:5px;padding:0 6px;font-weight:600}
+.pop{margin:10px;background:#1b222bf2;border:1px solid var(--line);border-radius:12px;padding:14px}
+.pop .hh h3{font-size:16px}.pop .hh p{font-size:13px}
+.pop .ico{width:38px;height:38px;border-radius:50%;background:#1e3550;border:2px solid var(--b5)}
+.pop .pill{font-size:13px;padding:3px 8px}
+.ud{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.ud div{background:var(--card2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.ud b{display:block;color:var(--b5);font-size:20px;font-variant-numeric:tabular-nums}
+.ud div+div b{color:var(--b6)}
+.ips div{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px;color:var(--mute)}
+.ips b{display:block;font-family:var(--mono);font-weight:500;color:var(--ink);font-size:14px}
+.ips button{width:44px;height:44px;border:0;background:none;color:var(--mute);border-radius:8px}
+.lt{display:flex;justify-content:space-between;background:var(--card2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--mute);margin:8px 0}
+.lt b{color:var(--ink)}
+.menu{list-style:none;margin:0;padding:6px 0 0;border-top:1px solid var(--line)}
+.menu li{display:flex;justify-content:space-between;padding:8px 4px;font-size:14px}
+.menu kbd{font:13px var(--mono);color:var(--mute)}
+
+/* sections */
+.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2px}
+.imp div{background:var(--card);padding:16px 18px}
+.imp b{display:block;font-size:13px;color:var(--b5);font-weight:600;margin-bottom:4px}
+.imp p{font-size:15px;color:var(--mute);margin:4px 0 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td:first-child{font-weight:500}
+.lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.lim h3{margin-bottom:6px}.lim p{color:var(--mute);font-size:15px}
+pre{background:var(--win);border:1px solid var(--line);border-radius:10px;padding:16px;font:13.5px/1.6 var(--mono);margin:0}
+pre .c{color:var(--mute)}
+.ms{display:flex;flex-direction:column;gap:2px}
+.ms div{display:grid;grid-template-columns:2.6em minmax(0,1fr) minmax(0,14em);gap:16px;padding:14px 18px;background:var(--card);align-items:start}
+@media(max-width:700px){.ms div{grid-template-columns:2.2em minmax(0,1fr)}.ms code{grid-column:2}}
+.ms b{font-size:26px;color:var(--b5);line-height:1}
+.ms p{margin:4px 0 0;font-size:15px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>Wi-Fi Radar v2: five tabs, a menu bar widget, and a radar that only shows what it measures</h1>
+<p class="lede">Built on your reference design. The connected network leads the window; Radar, Channels, Speed, Monitoring and Survey sit in tabs; a menu bar popover shows the essentials without opening the app. Every tab below works with sample data.</p>
+<span class="ask">Folder structure updated. Waiting on your approval to start building.</span>
+
+<div class="stage">
+<div class="win" aria-label="Mock-up of the main window">
+ <div class="tb"><span class="lights"><i></i><i></i><i></i></span><b>Network overview</b><span class="live">Live scan</span></div>
+ <div class="inner">
+  <div class="hero">
+   <div class="hh">
+    <span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.3" fill="#4ade80"/></svg></span>
+    <div><h3>Home-5G</h3><p>Connected · Wi-Fi 6 · 5 GHz · Channel 36 · WPA3 Personal</p></div>
+    <span class="pill" id="qual">Excellent</span>
+   </div>
+   <div class="stats">
+    <div><small>Signal strength</small><div class="big g"><span id="hs">−44</span><em>dBm</em><canvas id="spark"></canvas></div><small>Steady over the last hour</small></div>
+    <div><small>Link rate</small><div class="big"><span id="hr">1201</span><em>Mbps</em></div><small>802.11ax · 80 MHz · 2×2</small></div>
+    <div><small>Signal-to-noise</small><div class="big"><span id="hn">48</span><em>dB</em></div><small>Noise floor −92 dBm</small></div>
+    <div><small>IP address</small><div class="big">192.168.1.23</div><small>Router 192.168.1.1</small></div>
+   </div>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs">
+   <button role="tab" id="t-radar" aria-selected="true" data-p="radar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Radar</button>
+   <button role="tab" id="t-chan" aria-selected="false" data-p="chan"><svg viewBox="0 0 24 24"><path d="M5 20v-6M10 20V9M15 20v-8M20 20V4"/></svg>Channels</button>
+   <button role="tab" id="t-speed" aria-selected="false" data-p="speed"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/></svg>Speed</button>
+   <button role="tab" id="t-mon" aria-selected="false" data-p="mon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 14l3-3 3 2 4-5"/></svg>Monitoring</button>
+   <button role="tab" id="t-sur" aria-selected="false" data-p="sur"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>Survey</button>
+  </div>
+
+  <section class="pane" id="p-radar" role="tabpanel" aria-labelledby="t-radar">
+   <div class="rgrid">
+    <div>
+     <div class="ph"><h3>Signal radar</h3><span>Rings show measured signal (dBm)</span></div>
+     <canvas id="cv" aria-label="Radar: closer to the centre means stronger signal"></canvas>
+     <div class="legend">
+      <span><i style="border-color:#4ade80;background:#60a5fa"></i>Connected</span><span><i style="border-color:#60a5fa"></i>Saved</span><span><i style="border-color:#4b5563"></i>New</span><span><i style="border-style:dashed"></i>Hidden</span><span><i style="border-color:#f87171"></i>Unsecured</span>
+     </div>
+     <div class="legend"><span style="color:#f5a524">2.4 GHz</span><span style="color:#60a5fa">5 GHz</span><span style="color:#a78bfa">6 GHz</span><span>Lit arcs = signal strength · direction isn't measured</span></div>
+    </div>
+    <div>
+     <div class="ph"><h3>Nearby networks</h3><span style="display:flex;gap:10px;align-items:center"><span id="found">9 found</span><button class="fbtn" id="fb" aria-expanded="false" aria-label="Filter networks"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button></span></div>
+     <div class="chips" id="chips" hidden>
+      <button id="c-all" data-f="all" aria-pressed="true">All</button>
+      <button id="c-24" data-f="2.4" aria-pressed="false">2.4 GHz</button>
+      <button id="c-5" data-f="5" aria-pressed="false">5 GHz</button>
+      <button id="c-6" data-f="6" aria-pressed="false">6 GHz</button>
+      <button id="c-uns" data-f="uns" aria-pressed="false">Unsecured</button>
+     </div>
+     <ul class="nl" id="nl" role="listbox" aria-label="Nearby networks"></ul>
+    </div>
+   </div>
+  </section>
+
+  <section class="pane" id="p-chan" role="tabpanel" aria-labelledby="t-chan" hidden>
+   <div class="two">
+    <div><div class="ph"><h3>2.4 GHz congestion</h3><span>Each network spreads over 5 channels</span></div><div class="cols" id="c24"></div><div class="clab" id="l24"></div></div>
+    <div><div class="ph"><h3>5 GHz channel groups</h3><span>Networks per group</span></div><div class="cols five" id="c5"></div><div class="clab" id="l5"></div></div>
+   </div>
+   <div class="rec" id="rec"></div>
+  </section>
+
+  <section class="pane" id="p-speed" role="tabpanel" aria-labelledby="t-speed" hidden>
+   <div class="sp">
+    <div><small>Download</small><div class="big"><span id="sd">398</span><em>Mbps</em></div></div>
+    <div><small>Upload</small><div class="big"><span id="su">91</span><em>Mbps</em></div></div>
+    <div><small>Idle latency</small><div class="big"><span id="sl">14</span><em>ms</em></div></div>
+    <div><small>Responsiveness</small><div class="big"><span id="sr">1840</span><em>RPM</em></div><small id="srl">High: calls and games stay smooth under load</small></div>
+   </div>
+   <div class="prog"><span id="pg"></span></div>
+   <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn p" id="run">Run speed test</button><span class="note" id="sst" style="margin:0">Uses Apple's built-in networkQuality. Takes about 20 seconds.</span></div>
+   <div class="ph" style="margin-top:22px"><h3>Recent tests</h3><span>Download, bar scaled to link rate</span></div>
+   <div class="hist" id="hist"></div>
+  </section>
+
+  <section class="pane" id="p-mon" role="tabpanel" aria-labelledby="t-mon" hidden>
+   <div class="kv"><span><b id="mr">3 ms</b>Ping to router</span><span><b id="mi">16 ms</b>Ping to internet</span><span><b>0</b>Drops in the last hour</span><span><b>1</b>Roams today</span></div>
+   <div class="ph"><h3>Signal, last 30 minutes</h3><span>Home-5G · dashed line is −70 dBm, where calls start to suffer</span></div>
+   <canvas id="mon" aria-label="Signal over the last 30 minutes"></canvas>
+   <div class="ph" style="margin-top:18px"><h3>Events</h3><span>Kept for 7 days</span></div>
+   <ul class="log" id="log"></ul>
+  </section>
+
+  <section class="pane" id="p-sur" role="tabpanel" aria-labelledby="t-sur" hidden>
+   <p style="color:var(--mute);font-size:15px">Walk to a spot, name it, record. The app saves the connected network's signal there, so you can compare rooms and find dead zones.</p>
+   <form class="sform" id="sf"><input id="sn" placeholder="Spot name, e.g. Balcony" aria-label="Spot name" autocomplete="off"><button class="btn p" id="sb">Record here</button></form>
+   <div class="spots" id="spots"></div>
+  </section>
+ </div>
+ <div class="foot"><span class="d" id="fd">↓ 2 KB/s</span><span class="u" id="fu">↑ 4 KB/s</span><span>·</span><span id="upd">Updated 2 s ago</span><span class="sp2">Last test: <span id="flt">398 / 91 Mbps</span></span><button class="btn" id="ft">Test now</button></div>
+</div>
+
+<div>
+ <div class="mb" aria-label="Mock-up of the menu bar widget">
+  <div class="mbar"><b id="mbr">↓ 2.4 MB/s</b><span>Sat 12 Dec 15:54</span></div>
+  <div class="pop">
+   <div class="hh"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.3" fill="#60a5fa"/></svg></span><div><h3>Home-5G</h3><p>5 GHz · ch 36 · <span id="mbs">−44</span> dBm</p></div><span class="pill">Excellent</span></div>
+   <div class="ud"><div>Download<b id="mbd">↓ 2.4 MB/s</b></div><div>Upload<b id="mbu">↑ 0.8 MB/s</b></div></div>
+   <div class="ips">
+    <div><span>Local IP<b>192.168.1.23</b></span><button aria-label="Copy local IP" data-c="192.168.1.23">⧉</button></div>
+    <div><span>Public IP<b>Off · turn on in Settings</b></span></div>
+    <div><span>Router<b>192.168.1.1</b></span><button aria-label="Copy router IP" data-c="192.168.1.1">⧉</button></div>
+   </div>
+   <div class="lt">Last speed test · 15:20<b>398 ↓ / 91 ↑ Mbps</b></div>
+   <ul class="menu"><li>Run speed test<kbd>⌘T</kbd></li><li>Open Wi-Fi Radar<kbd>⌘O</kbd></li><li>Settings…<kbd>⌘,</kbd></li><li>Quit<kbd>⌘Q</kbd></li></ul>
+  </div>
+ </div>
+ <p class="note">Menu bar widget. Closing the main window keeps this running.</p>
+</div>
+</div>
+<p class="note">All networks, numbers and events in the mock-up are sample data.</p>
+</div></header>
+
+<nav class="scroll"><a href="#changes">Improvements</a><a href="#sources">Data sources</a><a href="#limits">Limits</a><a href="#folders">Folder structure</a><a href="#milestones">Milestones</a><a href="#decisions">Decisions</a></nav>
+
+<section class="band alt" id="changes"><div class="wrap">
+<h2>Nine improvements on top of the reference</h2>
+<div class="imp" id="imp"></div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+<h2>Every number comes from macOS itself, with no third-party service by default</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>What</th><th>Source</th><th>Refresh</th></tr></thead>
+<tbody id="src"></tbody>
+</table></div>
+<p class="note">The Swift helper is a small signed app inside the main .app bundle, so it can hold the Location Services permission that macOS 14+ requires before it reveals network names.</p>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap">
+<h2>Three things the app can't do, and how the UI is honest about them</h2>
+<div class="lim">
+ <div><h3>No direction</h3><p>A Mac can't tell where a signal comes from. Each network keeps a fixed angle, and the radar says so in its legend. Only the distance from the centre carries meaning.</p></div>
+ <div><h3>Distance is a guess</h3><p>Rings show measured dBm, never metres. The detail view adds “about 7 m (estimated)” from the log-distance model, which can be off by 50% indoors.</p></div>
+ <div><h3>Scans are throttled</h3><p>macOS allows a full scan about every 5 to 10 s. The connected network updates every second because reading it needs no scan.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="folders"><div class="wrap">
+<h2>The folder structure now matches the five tabs and the menu bar</h2>
+<p>Everything stays inside <code>network/</code>. Each milestone is built in its own worktree under <code>.worktrees/</code>, which git ignores.</p>
+<pre>network/                         <span class="c">git repo, branch main</span>
+├── .worktrees/                  <span class="c">one worktree per milestone branch</span>
+├── docs/plan/                   <span class="c">this plan</span>
+├── native/wifi-scanner/         <span class="c">Swift helper: scan, current, known networks</span>
+├── resources/icons/             <span class="c">app and menu bar icons</span>
+├── scripts/                     <span class="c">build and bundle the helper</span>
+├── src/
+│   ├── main/
+│   │   ├── services/            <span class="c">scanner, connection, throughput, speedtest, ping, history</span>
+│   │   ├── tray/                <span class="c">menu bar icon and popover window</span>
+│   │   └── notifications/       <span class="c">unsecured-network and weak-signal alerts</span>
+│   ├── preload/                 <span class="c">typed contextBridge API</span>
+│   ├── renderer/
+│   │   ├── app/                 <span class="c">window shell, hero card, tab bar, footer</span>
+│   │   ├── tabs/                <span class="c">Radar, Channels, Speed, Monitoring, Survey</span>
+│   │   ├── menubar/             <span class="c">popover UI</span>
+│   │   ├── components/          <span class="c">network row, signal bars, sparkline</span>
+│   │   ├── lib/                 <span class="c">radar geometry, channel overlap, formatters</span>
+│   │   └── styles/
+│   └── shared/                  <span class="c">types shared by main and renderer</span>
+└── tests/
+    ├── unit/
+    └── fixtures/                <span class="c">recorded scan and networkQuality output</span></pre>
+</div></section>
+
+<section class="band alt" id="milestones"><div class="wrap">
+<h2>Eight milestones, each on its own branch and worktree</h2>
+<div class="ms" id="ms"></div>
+</div></section>
+
+<section class="band" id="decisions"><div class="wrap">
+<h2>Defaults I'll use unless you say otherwise</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Question</th><th>Default</th><th>Alternative</th></tr></thead>
+<tbody id="dec"></tbody>
+</table></div>
+<p class="note" style="margin-top:18px">Reply “approved”, or change any default, and I'll start with milestone 1.</p>
+</div></section>
+
+<script>
+{
+const C={ok:"#4ade80","2.4":"#f5a524","5":"#60a5fa","6":"#a78bfa",hot:"#f87171",line:"#2a333e",mute:"#8d99a7",ink:"#e8edf2",card:"#1b222b"};
+const nets=[
+ {s:"Home-5G",m:"a4:2b:b0:11:3c:01",b:"5",ch:36,w:80,r:-44,n:-92,sec:"WPA3 Personal",st:"saved"},
+ {s:"Home",m:"a4:2b:b0:11:3c:00",b:"2.4",ch:6,w:20,r:-52,n:-90,sec:"WPA2 Personal",st:"saved"},
+ {s:"Office_6E",m:"5c:e9:31:aa:02:7f",b:"6",ch:37,w:160,r:-63,n:-95,sec:"WPA3 Personal",st:"saved"},
+ {s:"DIRECT-42-Printer",m:"9e:1a:7c:40:55:12",b:"2.4",ch:1,w:20,r:-66,n:-90,sec:"WPA2 Personal",st:"new"},
+ {s:"Cafe Guest",m:"e8:48:b8:09:21:c4",b:"2.4",ch:11,w:20,r:-71,n:-89,sec:"Open",st:"saved"},
+ {s:"eduroam",m:"00:3a:9a:5d:e1:30",b:"5",ch:100,w:40,r:-74,n:-93,sec:"WPA2 Enterprise",st:"saved"},
+ {s:"Neighbor_5",m:"10:7b:44:c2:9f:6a",b:"5",ch:149,w:80,r:-78,n:-93,sec:"WPA2 Personal",st:"new"},
+ {s:"",m:"f2:9f:c2:18:aa:0b",b:"2.4",ch:6,w:20,r:-80,n:-90,sec:"WPA2 Personal",st:"new"},
+ {s:"OldRouter",m:"00:14:bf:3e:77:90",b:"2.4",ch:3,w:20,r:-83,n:-90,sec:"WEP",st:"new"}
+];
+const CONN="a4:2b:b0:11:3c:01";
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const nm=x=>x.s||"Hidden network";
+const uns=x=>x.sec==="Open"||x.sec==="WEP";
+const ref={"2.4":-40,"5":-46,"6":-48};
+const dist=x=>Math.max(1,Math.round(10**((ref[x.b]-x.r)/30)));
+const lvl=r=>r>-55?4:r>-65?3:r>-75?2:1;
+const qual=r=>["","Weak","Fair","Good","Excellent"][lvl(r)];
+const ang=m=>{let h=7;for(const c of m)h=(h*31+c.charCodeAt(0))>>>0;return (h%3600)/3600*Math.PI*2};
+const conn=()=>nets.find(n=>n.m===CONN);
+const wifi=(col)=>`<svg viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round"><path d="M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.3" fill="${col}"/></svg>`;
+let filt="all",sel=CONN,pulse=-1,since=2,hits=[];
+const hist=Array.from({length:60},(_,i)=>-45+Math.round(Math.sin(i/5)*2+Math.random()*2));
+
+/* radar */
+const cv=document.getElementById("cv"),cx=cv.getContext("2d");
+const RMAX=-30,RMIN=-92,RINGS=[-40,-55,-70,-85],angs={};
+const rr=(r,R)=>Math.min(1,Math.max(0,(RMAX-r)/(RMAX-RMIN)))*R;
+const shown=()=>nets.filter(x=>filt==="all"||(filt==="uns"?uns(x):x.b===filt));
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const ov=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+const sub=x=>x.m===CONN?"Connected":uns(x)?x.sec+" · unsecured":!x.s?"SSID hidden":x.st==="saved"?"Saved":"New";
+/* Radius is the measured signal and never moves; only the arbitrary angle is relaxed apart. */
+function layout(v,c,R){
+ const P=v.map(x=>{const s=x.m===CONN?20:16;return{x,s,r:Math.max(30+s,rr(x.r,R)),a:angs[x.m]??ang(x.m)}});
+ const mac={a:Math.PI/2,r:22,s:24};
+ for(let it=0;it<400;it++){let moved=false;
+  for(let i=0;i<P.length;i++){
+   for(let j=i+1;j<=P.length;j++){
+    const p=P[i],q=j<P.length?P[j]:mac,d=Math.hypot(Math.cos(p.a)*p.r-Math.cos(q.a)*q.r,Math.sin(p.a)*p.r-Math.sin(q.a)*q.r),need=p.s+q.s+16;
+    if(d<need){moved=true;const da=wrapA(p.a-q.a)||0.01,st=(need-d)/Math.max(30,Math.min(p.r,q.r))*0.5*Math.sign(da);p.a+=st;if(q!==mac)q.a-=st;else p.a+=st}
+   }
+  }
+  if(!moved)break}
+ for(const p of P){angs[p.x.m]=p.a;p.px=c+Math.cos(p.a)*p.r;p.py=c+Math.sin(p.a)*p.r}
+ return P;
+}
+function labels(P,c,W,R){
+ const obs=P.map(p=>({x:p.px-p.s-4,y:p.py-p.s-4,w:2*p.s+8,h:2*p.s+8,m:p.x.m}));
+ obs.push({x:c-34,y:c-10,w:68,h:42});
+ for(const d of RINGS)obs.push({x:c+2,y:c-rr(d,R)+2,w:32,h:16});
+ const placed=[];
+ const order=[...P].sort((a,b)=>(b.x.m===CONN)-(a.x.m===CONN)||(b.x.m===sel)-(a.x.m===sel)||b.x.r-a.x.r);
+ for(const p of order){
+  cx.font=(p.x.s?"600":"italic 500")+" 13px Inter,sans-serif";let w=cx.measureText(nm(p.x)).width;
+  cx.font="12px Inter,sans-serif";w=Math.max(w,cx.measureText(sub(p.x)).width)+10;
+  const h=34,g=p.s+6,k=g*.75,ux=Math.cos(p.a),uy=Math.sin(p.a);
+  const cand=[[g,-h/2],[-g-w,-h/2],[-w/2,-g-h],[-w/2,g],[k,-k-h],[k,k],[-k-w,-k-h],[-k-w,k]];
+  let best=null,bs=Infinity;
+  for(const [dx,dy] of cand){
+   const bx={x:p.px+dx,y:p.py+dy,w,h};
+   let sc=0;for(const o of obs)if(o.m!==p.x.m)sc+=ov(bx,o);for(const o of placed)sc+=ov(bx,o)*2;
+   if(bx.x<0||bx.y<0||bx.x+w>W||bx.y+h>W)sc+=1e5;
+   sc-=((bx.x+w/2-p.px)*ux+(bx.y+h/2-p.py)*uy)*0.5;
+   if(sc<bs){bs=sc;best=bx}
+  }
+  placed.push(best);p.lb=best;
+ }
+}
+function arcs(px,py,s,col,lit){
+ for(let i=0;i<3;i++){cx.strokeStyle=i<lit?col:"#3a4350";cx.lineWidth=2;cx.beginPath();cx.arc(px,py+s*.35,s*(.25+i*.22),Math.PI*1.25,Math.PI*1.75);cx.stroke()}
+ cx.fillStyle=col;cx.beginPath();cx.arc(px,py+s*.35,1.8,0,7);cx.fill();
+}
+function pill(b){cx.fillStyle="rgba(15,19,24,.86)";cx.beginPath();cx.roundRect(b.x,b.y,b.w,b.h,6);cx.fill()}
+function radar(){
+ const dpr=devicePixelRatio||1,W=cv.clientWidth;if(!W)return;
+ if(cv.width!==Math.round(W*dpr)){cv.width=cv.height=Math.round(W*dpr)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,W);
+ const c=W/2,R=c-Math.min(70,c*.2);
+ const g=cx.createRadialGradient(c,c,0,c,c,R);g.addColorStop(0,"#1c2b36");g.addColorStop(1,"#141a21");
+ cx.fillStyle=g;cx.beginPath();cx.arc(c,c,R,0,7);cx.fill();
+ cx.strokeStyle="#33404d";cx.lineWidth=1;cx.beginPath();cx.arc(c,c,R,0,7);cx.stroke();
+ cx.setLineDash([3,5]);for(const d of RINGS){cx.beginPath();cx.arc(c,c,rr(d,R),0,7);cx.stroke()}cx.setLineDash([]);
+ cx.strokeStyle="#252e38";cx.beginPath();cx.moveTo(c-R,c);cx.lineTo(c+R,c);cx.moveTo(c,c-R);cx.lineTo(c,c+R);cx.stroke();
+ cx.font="12px Inter,sans-serif";cx.fillStyle=C.mute;cx.textAlign="left";
+ for(const d of RINGS)cx.fillText("−"+Math.abs(d),c+5,c-rr(d,R)+14);
+ if(pulse>=0&&!reduce){cx.strokeStyle=`rgba(96,165,250,${0.5*(1-pulse)})`;cx.lineWidth=2;cx.beginPath();cx.arc(c,c,R*pulse,0,7);cx.stroke()}
+ cx.fillStyle="#f3f6f9";cx.beginPath();cx.arc(c,c,7,0,7);cx.fill();
+ cx.fillStyle=C.mute;cx.font="500 12px Inter,sans-serif";cx.textAlign="center";cx.fillText("Your Mac",c,c+24);
+ const P=layout(shown(),c,R);labels(P,c,W,R);
+ hits=[];
+ for(const p of P){
+  const x=p.x,isC=x.m===CONN,s=p.s,col=C[x.b],px=p.px,py=p.py,dim=sel!==CONN&&x.m!==sel&&!isC;
+  cx.globalAlpha=dim?.55:1;
+  cx.fillStyle=isC?"#1e3550":"#161d25";cx.beginPath();cx.arc(px,py,s,0,7);cx.fill();
+  cx.strokeStyle=x.st==="new"&&x.s?"#4b5563":isC?C.ok:col;cx.lineWidth=isC?3:2;if(!x.s)cx.setLineDash([3,3]);
+  cx.beginPath();cx.arc(px,py,s,0,7);cx.stroke();cx.setLineDash([]);
+  if(x.m===sel){cx.strokeStyle=C.ink;cx.lineWidth=1.5;cx.beginPath();cx.arc(px,py,s+5,0,7);cx.stroke()}
+  arcs(px,py,s,col,lvl(x.r)-1);
+  if(uns(x)){cx.fillStyle=C.hot;cx.beginPath();cx.arc(px+s*.72,py+s*.72,5,0,7);cx.fill()}
+  hits.push({x:px,y:py,m:x.m,b:p.lb});
+ }
+ for(const p of P){
+  const x=p.x,b=p.lb,isC=x.m===CONN;cx.globalAlpha=sel!==CONN&&x.m!==sel&&!isC?.55:1;
+  pill(b);cx.textAlign="left";
+  cx.fillStyle=C.ink;cx.font=(x.s?"600":"italic 500")+" 13px Inter,sans-serif";cx.fillText(nm(x),b.x+5,b.y+14);
+  cx.fillStyle=isC?C.ok:uns(x)?C.hot:C.mute;cx.font="12px Inter,sans-serif";cx.fillText(sub(x),b.x+5,b.y+29);
+ }
+ cx.globalAlpha=1;
+}
+cv.addEventListener("click",e=>{const b=cv.getBoundingClientRect(),X=e.clientX-b.left,Y=e.clientY-b.top;let best=null,bd=26;for(const h of hits){const d=Math.hypot(h.x-X,h.y-Y);if(d<bd){bd=d;best=h}}if(!best)best=hits.find(h=>h.b&&X>=h.b.x&&X<=h.b.x+h.b.w&&Y>=h.b.y&&Y<=h.b.y+h.b.h);if(best)pick(best.m)});
+
+/* list */
+function bars(r,col){const l=lvl(r);return `<span class="bars">${[5,8,11,14].map((h,i)=>`<i style="height:${h}px;${i<l?"background:"+col:""}"></i>`).join("")}</span>`}
+function list(){
+ const v=shown().sort((a,b)=>(b.m===CONN)-(a.m===CONN)||b.r-a.r);
+ document.getElementById("found").textContent=v.length+" found";
+ document.getElementById("nl").innerHTML=v.map(x=>{
+  const isC=x.m===CONN,col=C[x.b],open=x.m===sel;
+  const tags=(isC?'<span class="tag c">Connected</span>':x.st==="saved"?'<span class="tag">Saved</span>':'<span class="tag">New</span>')+(uns(x)?`<span class="tag o">${esc(x.sec)}</span>`:"");
+  const det=open?`<dl class="dl"><dt>Quality</dt><dd style="color:${C.ok}">${qual(x.r)} · SNR ${x.r-x.n} dB</dd><dt>Channel</dt><dd>${x.b} GHz, channel ${x.ch}, ${x.w} MHz wide</dd><dt>Security</dt><dd${uns(x)?` style="color:${C.hot}"`:""}>${esc(x.sec)}${uns(x)?" — traffic can be read by others":""}</dd><dt>Distance</dt><dd>about ${dist(x)} m (estimated)</dd><dt>BSSID</dt><dd class="m">${esc(x.m)}</dd></dl>`:"";
+  return `<li role="option" tabindex="0" data-m="${esc(x.m)}" aria-selected="${open}"><div class="row"><span class="bi" style="border-color:${isC?C.ok:col};${isC?"background:#1e3550":""}">${wifi(col)}</span><span class="nm">${esc(nm(x))}${tags}<small>${x.b} GHz · CH ${x.ch}${uns(x)?"":" · "+esc(x.sec)}</small></span><span><div class="db" style="color:${x.r>-60?C.ok:x.r>-72?C.ink:C.mute}">${x.r} dBm</div>${bars(x.r,col)}</span></div>${det}</li>`;
+ }).join("");
+}
+function pick(m){sel=sel===m&&m!==CONN?CONN:m;list();radar()}
+const nl=document.getElementById("nl");
+nl.addEventListener("click",e=>{const li=e.target.closest("li");if(li)pick(li.dataset.m)});
+nl.addEventListener("keydown",e=>{const li=e.target.closest("li");if(li&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pick(li.dataset.m)}});
+const fb=document.getElementById("fb"),chips=document.getElementById("chips");
+fb.addEventListener("click",()=>{chips.hidden=!chips.hidden;fb.setAttribute("aria-expanded",!chips.hidden)});
+chips.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;for(const x of chips.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);list();radar()});
+
+/* hero */
+const sp=document.getElementById("spark"),sx=sp.getContext("2d");
+function spark(){
+ const dpr=devicePixelRatio||1,W=sp.clientWidth,H=sp.clientHeight;sp.width=W*dpr;sp.height=H*dpr;sx.setTransform(dpr,0,0,dpr,0,0);
+ const v=hist.slice(-30),lo=Math.min(...v)-2,hi=Math.max(...v)+2;
+ sx.strokeStyle=C.ok;sx.lineWidth=1.6;sx.beginPath();v.forEach((y,i)=>{const X=i/(v.length-1)*W,Y=H-(y-lo)/(hi-lo)*H;i?sx.lineTo(X,Y):sx.moveTo(X,Y)});sx.stroke();
+}
+function hero(){
+ const x=conn();
+ document.getElementById("hs").textContent="−"+Math.abs(x.r);
+ document.getElementById("hn").textContent=x.r-x.n;
+ document.getElementById("qual").textContent=qual(x.r);
+ document.getElementById("mbs").textContent="−"+Math.abs(x.r);
+ spark();
+}
+
+/* tabs */
+const tabs=document.getElementById("tabs");
+function show(id){for(const b of tabs.querySelectorAll("button")){const on=b.dataset.p===id;b.setAttribute("aria-selected",on);document.getElementById("p-"+b.dataset.p).hidden=!on}
+ if(id==="radar")radar();if(id==="mon")mon();}
+tabs.addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.dataset.p)});
+tabs.addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const bs=[...tabs.querySelectorAll("button")],i=bs.indexOf(document.activeElement);if(i<0)return;const n=bs[(i+(e.key==="ArrowRight"?1:bs.length-1))%bs.length];n.focus();show(n.dataset.p)});
+
+/* channels */
+{
+ const load=Array.from({length:13},(_,i)=>{const ch=i+1;return nets.filter(x=>x.b==="2.4"&&Math.abs(x.ch-ch)<=2).reduce((s,x)=>s+(x.r+100)*(1-Math.abs(x.ch-ch)/3),0)});
+ const mx=Math.max(...load);
+ document.getElementById("c24").innerHTML=load.map((l,i)=>`<div><small>${l?Math.round(l/mx*100):0}</small><b style="height:${Math.max(2,l/mx*100)}%;${[0,5,10].includes(i)?"":"opacity:.55"}"></b></div>`).join("");
+ document.getElementById("l24").innerHTML=load.map((_,i)=>`<span>${i+1}</span>`).join("");
+ const groups=[["36–48",36,48],["52–64",52,64],["100–144",100,144],["149–165",149,165]];
+ const cnt=groups.map(g=>nets.filter(x=>x.b==="5"&&x.ch>=g[1]&&x.ch<=g[2]).length);
+ document.getElementById("c5").innerHTML=cnt.map(n=>`<div><small>${n}</small><b style="height:${Math.max(2,n/Math.max(...cnt)*100)}%"></b></div>`).join("");
+ document.getElementById("l5").innerHTML=groups.map(g=>`<span>${g[0]}</span>`).join("");
+ const best=[1,6,11].sort((a,b)=>load[a-1]-load[b-1])[0];
+ document.getElementById("rec").innerHTML=`Best channels for your router: <b>2.4 GHz → channel ${best}</b>, <b>5 GHz → 52–64</b>. Only 1, 6 and 11 avoid overlapping neighbours on 2.4 GHz (shown solid). Your router uses 6 and 36; 36 is shared with no strong neighbour, so 5 GHz needs no change.`;
+}
+
+/* speed */
+const tests=[["15:20",398,91],["12:02",412,88],["Yesterday",341,90],["Thu",205,62],["Wed",388,93]];
+function hist2(){document.getElementById("hist").innerHTML=tests.map(([t,d,u])=>`<div><span>${esc(t)}</span><span><i style="width:${d/1201*100}%"></i></span><span>${d} ↓ / ${u} ↑</span></div>`).join("")}
+hist2();
+let running=false;
+function runTest(){
+ if(running)return;running=true;show("speed");
+ const pg=document.getElementById("pg"),st=document.getElementById("sst"),run=document.getElementById("run");run.disabled=true;
+ const d=360+Math.round(Math.random()*60),u=84+Math.round(Math.random()*12),t0=performance.now(),T=3000;
+ const step=now=>{const k=Math.min(1,(now-t0)/T);pg.style.width=k*100+"%";
+  document.getElementById("sd").textContent=Math.round(d*Math.min(1,k*2)*(0.9+Math.random()*.1));
+  document.getElementById("su").textContent=k>.5?Math.round(u*Math.min(1,(k-.5)*2)):"–";
+  st.textContent=k<.5?"Measuring download…":k<1?"Measuring upload…":"Done. Sample result; the real test takes about 20 seconds.";
+  if(k<1)requestAnimationFrame(step);else{document.getElementById("sd").textContent=d;document.getElementById("su").textContent=u;tests.unshift(["Now",d,u]);tests.length=5;hist2();document.getElementById("flt").textContent=`${d} / ${u} Mbps`;running=false;run.disabled=false}};
+ requestAnimationFrame(step);
+}
+document.getElementById("run").addEventListener("click",runTest);
+document.getElementById("ft").addEventListener("click",runTest);
+
+/* monitoring */
+const mcv=document.getElementById("mon"),mx2=mcv.getContext("2d");
+const series=Array.from({length:180},(_,i)=>-47+Math.sin(i/14)*3+Math.random()*2-(i>110&&i<122?16:0));
+function mon(){
+ const dpr=devicePixelRatio||1,W=mcv.clientWidth,H=mcv.clientHeight;if(!W)return;mcv.width=W*dpr;mcv.height=H*dpr;mx2.setTransform(dpr,0,0,dpr,0,0);
+ const L=36,lo=-90,hi=-30,y=v=>8+(hi-v)/(hi-lo)*(H-30),xx=i=>L+i/(series.length-1)*(W-L-4);
+ mx2.font="12px Inter,sans-serif";mx2.fillStyle=C.mute;mx2.strokeStyle=C.line;mx2.lineWidth=1;mx2.textAlign="right";
+ for(const v of [-40,-60,-80]){mx2.beginPath();mx2.moveTo(L,y(v));mx2.lineTo(W,y(v));mx2.stroke();mx2.fillText(v,L-6,y(v)+4)}
+ mx2.setLineDash([4,4]);mx2.strokeStyle=C.hot;mx2.beginPath();mx2.moveTo(L,y(-70));mx2.lineTo(W,y(-70));mx2.stroke();mx2.setLineDash([]);
+ mx2.textAlign="left";mx2.fillStyle=C.mute;mx2.fillText("30 min ago",L,H-4);mx2.textAlign="right";mx2.fillText("now",W-4,H-4);
+ mx2.strokeStyle=C["5"];mx2.lineWidth=1.8;mx2.beginPath();series.forEach((v,i)=>i?mx2.lineTo(xx(i),y(v)):mx2.moveTo(xx(i),y(v)));mx2.stroke();
+ const di=116;mx2.fillStyle=C.ink;mx2.textAlign="center";mx2.fillText("microwave on?",xx(di),y(series[di])+18);
+}
+const events=[["15:42","Roamed to access point a4:2b:b0:11:3c:01 (5 GHz)",0],["15:31","New network nearby: DIRECT-42-Printer",0],["15:20","Speed test: 398 ↓ / 91 ↑ Mbps",0],["15:18","Signal dipped to −63 dBm for 40 s",0],["14:58","Unsecured network nearby: OldRouter (WEP)",1],["09:12","Connected to Home-5G",0]];
+document.getElementById("log").innerHTML=events.map(([t,e,w])=>`<li><time>${t}</time><span class="${w?"w":""}">${esc(e)}</span></li>`).join("");
+
+/* survey */
+const spots=[["Desk",-44],["Kitchen",-58],["Bedroom",-67],["Balcony",-79],["Bathroom",-73]];
+function sur(){
+ document.getElementById("spots").innerHTML=spots.map(([n,r])=>`<div><span>${esc(n)}</span><span><i style="width:${(r+95)/60*100}%;background:${r>-60?C.ok:r>-72?C["2.4"]:C.hot}"></i></span><span>${r} dBm</span></div>`).join("")+`<p class="note">Green is fine for video calls, amber is usable, red is a dead zone. Each recording also keeps link rate and ping.</p>`;
+}
+sur();
+document.getElementById("sf").addEventListener("submit",e=>{e.preventDefault();const i=document.getElementById("sn"),v=i.value.trim()||"Spot "+(spots.length+1);spots.unshift([v.slice(0,30),conn().r]);i.value="";sur()});
+
+/* copy */
+for(const b of document.querySelectorAll(".ips button"))b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(b.dataset.c);b.textContent="✓"}catch{b.textContent="!"}setTimeout(()=>b.textContent="⧉",1200)});
+
+/* live ticks */
+setInterval(()=>{
+ const x=conn();x.r=Math.max(-50,Math.min(-41,x.r+Math.round(Math.random()*2-1)));hist.push(x.r);hist.shift();
+ document.getElementById("hr").textContent=[1201,1201,1201,1081][Math.floor(Math.random()*4)];
+ const dk=Math.round(1+Math.random()*30),uk=Math.round(1+Math.random()*9);
+ document.getElementById("fd").textContent=`↓ ${dk} KB/s`;document.getElementById("fu").textContent=`↑ ${uk} KB/s`;
+ const mb=(1.6+Math.random()*1.4).toFixed(1);document.getElementById("mbr").textContent=`↓ ${mb} MB/s`;document.getElementById("mbd").textContent=`↓ ${mb} MB/s`;document.getElementById("mbu").textContent=`↑ ${(0.5+Math.random()*.6).toFixed(1)} MB/s`;
+ since++;if(since>=5){since=0;scanPulse()}
+ document.getElementById("upd").textContent=since?`Updated ${since} s ago`:"Updated just now";
+ hero();
+},1000);
+function scanPulse(){
+ for(const n of nets)if(n.m!==CONN)n.r=Math.max(-90,Math.min(-45,n.r+Math.round(Math.random()*4-2)));
+ list();
+ if(reduce){radar();return}
+ const t0=performance.now();const f=now=>{pulse=Math.min(1,(now-t0)/1200);radar();if(pulse<1)requestAnimationFrame(f);else{pulse=-1;radar()}};requestAnimationFrame(f);
+}
+
+const rObs=new ResizeObserver(()=>{radar();spark();if(!document.getElementById("p-mon").hidden)mon()});rObs.observe(cv);rObs.observe(mcv);rObs.observe(sp);
+list();radar();hero();
+
+/* plan sections */
+const imp=[
+ ["Radar","No overlapping networks","Direction isn't measured, so angles are free: blips are spread apart without changing their distance, and each label goes to the clearest of eight spots. Past 20 networks, the weakest fold into a “+N more” chip."],
+ ["Radar","Scan pulse tied to real data","The ring sweeps out once each time a scan lands, so motion on screen always means new readings."],
+ ["Accessibility","Status in words, not just colour","Unsecured, hidden and band are spelled out next to each blip and row, so nothing depends on seeing red or orange. Tabs work with arrow keys."],
+ ["Channels","A recommendation, not only a chart","Shows which 2.4 and 5 GHz channel your own router should use, based on overlap with neighbours."],
+ ["Speed","Responsiveness, not only Mbps","Apple's networkQuality also measures latency under load (RPM), which predicts call and game quality better than raw speed."],
+ ["Monitoring","An event log","Records roams between mesh access points, drops, dips, and new or unsecured networks, kept for 7 days."],
+ ["Survey","Room-by-room coverage","The Mac can't know where it is, so you name the spot. Readings line up by room to find dead zones."],
+ ["Privacy","Public IP is opt-in","Finding it needs an outside server, so it stays off until you enable it. Nothing else leaves the Mac except the speed test and an internet ping."],
+ ["Menu bar","Alerts and shortcuts","Notifies when you join an Open or WEP network, or when signal stays below −75 dBm for 30 s. ⌘T runs a speed test from anywhere in the app."]
+];
+document.getElementById("imp").innerHTML=imp.map(([k,t,d])=>`<div><b>${k}</b><h3>${t}</h3><p>${d}</p></div>`).join("");
+const src=[
+ ["Nearby networks, band, channel, width, security","CoreWLAN scanForNetworks, through the Swift helper","Every 5 s"],
+ ["Connected network, signal, noise, link rate, Wi-Fi standard","CoreWLAN CWInterface: rssiValue, noiseMeasurement, transmitRate, activePHYMode","Every 1 s"],
+ ["Saved vs New","Known-network profiles from CoreWLAN CWConfiguration","On launch and on change"],
+ ["IP address, router, DNS","Node os.networkInterfaces, route -n get default, scutil --dns","On network change"],
+ ["Live upload and download","Interface byte counters from netstat -ibn, as a per-second difference","Every 1 s"],
+ ["Speed test and responsiveness","Apple's built-in networkQuality -c (uses Apple's test servers)","When you run it"],
+ ["Ping to router and internet","ping, to the gateway and to 1.1.1.1 (configurable)","Every 10 s"],
+ ["Public IP","An HTTPS IP-echo request","Off by default"],
+ ["History, events, survey","JSON-lines files in the app's data folder","Kept 7 days; survey kept until you delete it"]
+];
+document.getElementById("src").innerHTML=src.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+const ms=[
+ ["Bootstrap","electron-vite, React, TypeScript, Vitest, ESLint; shared types; first commit on main.","feat/bootstrap"],
+ ["Swift helper","Scan, current connection, known networks, Location Services prompt, JSON-lines output, fixture tests.","feat/swift-helper"],
+ ["Main services","Scanner, connection, throughput, network info, ping, history store, mock source, typed IPC through preload.","feat/services"],
+ ["Window shell and Radar","Hero card with sparkline, tab bar, footer, radar canvas, nearby list with expandable details and filters.","feat/radar"],
+ ["Channels and Speed","Channel overlap maths with recommendation; networkQuality runner, progress and test history.","feat/channels-speed"],
+ ["Monitoring and Survey","Signal chart, ping, event log; spot recording and room comparison.","feat/monitoring-survey"],
+ ["Menu bar and alerts","Tray icon with live speed, popover window, shortcuts, notifications, keep-running when window closes.","feat/menubar"],
+ ["Packaging","electron-builder .app, helper in Resources, NSLocationUsageDescription, ad-hoc signing, run script.","feat/packaging"]
+];
+document.getElementById("ms").innerHTML=ms.map(([t,d,br],i)=>`<div><b>${i+1}</b><span><h3>${t}</h3><p>${d}</p></span><code>.worktrees/${br.split("/")[1]}<br>${br}</code></div>`).join("");
+const dec=[
+ ["Platform","macOS only, via CoreWLAN","Add Windows and Linux later"],
+ ["UI framework","React + TypeScript","Plain TypeScript"],
+ ["Radar rings","Measured dBm (−40, −55, −70, −85); metres only as an estimate in details","Rings in estimated metres"],
+ ["Refresh","Full scan every 5 s, connected network every 1 s","Slower, to save battery"],
+ ["Speed test","Apple networkQuality","Cloudflare or Ookla"],
+ ["Public IP","Off until you turn it on","Always on"],
+ ["History storage","JSON-lines files, 7 days","SQLite"],
+ ["Closing the window","Keeps running in the menu bar","Quits the app"],
+ ["Alerts","Joining Open or WEP; signal below −75 dBm for 30 s","No notifications"]
+];
+document.getElementById("dec").innerHTML=dec.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+}
+</script>
+</body>
+</html>
