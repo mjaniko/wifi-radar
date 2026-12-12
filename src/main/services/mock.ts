@@ -73,15 +73,22 @@ export class MockSource extends EventEmitter implements WifiSource {
 export function mockSystem(): SystemApi {
   let rx = 0
   let tx = 0
+  let testing = false
   return {
-    readCounters: async () => ({ rx: (rx += 2000 + Math.random() * 30_000), tx: (tx += 1000 + Math.random() * 8000) }),
+    // During a mock speed test the counters climb like a real test, so the live view has something to show.
+    readCounters: async () => ({
+      rx: (rx += testing ? 42e6 + Math.random() * 12e6 : 2000 + Math.random() * 30_000),
+      tx: (tx += testing ? 9e6 + Math.random() * 4e6 : 1000 + Math.random() * 8000)
+    }),
     readRoute: async () => ({ gateway: '192.168.1.1', iface: 'en0' }),
     readDns: async () => ['192.168.1.1'],
     readIPv4: () => '192.168.1.23',
     ping: async (host) => (host === '192.168.1.1' ? 3 : 16) + Math.round(Math.random() * 3),
     runNetworkQuality: async (): Promise<SpeedResult> => {
-      await new Promise((r) => setTimeout(r, 3000))
-      return { at: Date.now(), downMbps: 360 + Math.round(Math.random() * 60), upMbps: 84 + Math.round(Math.random() * 12), idleLatencyMs: 14, rpm: 1840 }
+      testing = true
+      await new Promise((r) => setTimeout(r, 6000))
+      testing = false
+      return { at: Date.now(), downMbps: 360 + Math.round(Math.random() * 60), upMbps: 84 + Math.round(Math.random() * 12), idleLatencyMs: 14, rpm: 1840, server: 'sample-edge.aaplimg.com' }
     },
     fetchPublicIp: async () => '203.0.113.42',
     readNetmask: () => '255.255.255.0',

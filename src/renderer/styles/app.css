@@ -299,3 +299,10 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.15; }
 .hbar i { flex: 1; border-radius: 4px 4px 0 0; min-height: 2px; transition: height 0.5s ease; }
 .hbar i.d { background: var(--download); }
 .hbar i.u { background: var(--upload); }
+
+.live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; color: var(--poor); text-transform: uppercase; margin-bottom: 4px; }
+.live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--poor); animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+.live-tag { margin-left: 8px; font-size: var(--fs-xs); font-weight: 700; color: var(--poor); text-transform: uppercase; }
+.res.is-live .res-num { transition: none; }
+.res .area-chart { margin-top: 6px; }

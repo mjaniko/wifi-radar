@@ -48,7 +48,8 @@ export function parseNetworkQuality(json: string, at: number): SpeedResult {
     downMbps: mbps(d.dl_throughput),
     upMbps: mbps(d.ul_throughput),
     idleLatencyMs: rtt === null ? null : Math.round(rtt),
-    rpm: rpm === null ? null : Math.round(rpm)
+    rpm: rpm === null ? null : Math.round(rpm),
+    server: typeof d.test_endpoint === 'string' ? d.test_endpoint : null
   }
 }
 

@@ -27,7 +27,7 @@ describe('system output parsers', () => {
   })
   it('reads networkQuality output, averaging both directions when no overall RPM is given', () => {
     const r = parseNetworkQuality(readFileSync('tests/fixtures/network-quality.json', 'utf8'), 1)
-    expect(r).toEqual({ at: 1, downMbps: 58.3, upMbps: 73.4, idleLatencyMs: 90, rpm: 193 })
+    expect(r).toEqual({ at: 1, downMbps: 58.3, upMbps: 73.4, idleLatencyMs: 90, rpm: 193, server: null })
     expect(() => parseNetworkQuality('{"error_code":1}', 1)).toThrow()
   })
   it('splits helper replies from events', () => {

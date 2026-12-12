@@ -1,4 +1,5 @@
 import type { AppState, SpeedResult } from '../../../shared/types'
+import { AreaChart } from '../../components/AreaChart'
 import { StatusIcon } from '../../components/icons'
 import { dayTime } from '../../lib/format'
 
@@ -43,7 +44,11 @@ function rpmLevel(rpm: number | null): Level | null {
 
 const RING = 2 * Math.PI * 96
 
-function Dial({ running, progress, liveMbps, seconds, hasResult }: { running: boolean; progress: number; liveMbps: number; seconds: number; hasResult: boolean }) {
+const mbps = (bytesPerSec: number) => (bytesPerSec * 8) / 1e6
+const fmt = (v: number) => (v < 10 ? v.toFixed(1) : String(Math.round(v)))
+
+function Dial({ running, progress, seconds, hasResult }: { running: boolean; progress: number; seconds: number; hasResult: boolean }) {
+  const left = Math.max(1, Math.round(EXPECTED_MS / 1000 - seconds))
   return (
     <div className={`dial${running ? ' running' : ''}`}>
       <svg viewBox="0 0 220 220" aria-hidden>
@@ -52,10 +57,10 @@ function Dial({ running, progress, liveMbps, seconds, hasResult }: { running: bo
       </svg>
       <div className="dial-center">
         {running ? (
-          <div className="dial-live" role="status">
-            <b>{liveMbps < 10 ? liveMbps.toFixed(1) : Math.round(liveMbps)}</b>
-            <span>Mbps right now</span>
-            <small>Testing · {seconds} s</small>
+          <div className="dial-live" role="status" title="Apple picks the nearest server from its content network">
+            <span className="live-dot">Live</span>
+            <b>{seconds} s</b>
+            <span>{seconds * 1000 < EXPECTED_MS ? `about ${left} s left` : 'finishing…'}</span>
           </div>
         ) : (
           <button className="go" onClick={() => void window.wifi.runSpeedTest()}>
@@ -68,21 +73,42 @@ function Dial({ running, progress, liveMbps, seconds, hasResult }: { running: bo
   )
 }
 
-function Result({ label, arrow, value, color, link }: { label: string; arrow: string; value: number | null; color: string; link: number | null }) {
-  const share = value !== null && link ? Math.min(100, (value / link) * 100) : 0
+interface ResultProps {
+  label: string
+  arrow: string
+  color: string
+  link: number | null
+  /** Final figure from networkQuality, shown when not testing. */
+  value: number | null
+  /** Per-second Mbps from the Wi-Fi interface while the test runs. */
+  live: number[] | null
+}
+
+function Result({ label, arrow, color, link, value, live }: ResultProps) {
+  const now = live ? (live[live.length - 1] ?? 0) : value
+  const peak = live && live.length ? Math.max(...live) : null
+  const share = now !== null && link ? Math.min(100, (now / link) * 100) : 0
   return (
-    <div className="res">
+    <div className={`res${live ? ' is-live' : ''}`}>
       <small>
         <span style={{ color }}>{arrow}</span> {label}
+        {live && <span className="live-tag">live</span>}
       </small>
       <div className="res-num">
-        {value === null ? <span className="skel-num" aria-label="Not measured yet" /> : Math.round(value)}
+        {now === null ? <span className="skel-num" aria-label="Not measured yet" /> : fmt(now)}
         <em>Mbps</em>
       </div>
       <div className="res-bar" aria-hidden>
         <i style={{ width: `${share}%`, background: color }} />
       </div>
-      <small className="mute">{value !== null && link ? `${Math.round(share)}% of your ${link} Mbps Wi-Fi link` : '\u00a0'}</small>
+      {live ? (
+        <>
+          <AreaChart values={live.length > 1 ? live : [0, ...live]} min={0} color={color} height={44} label={`${label} speed during the test`} />
+          <small className="mute">Peak {peak === null ? '—' : fmt(peak)} Mbps so far</small>
+        </>
+      ) : (
+        <small className="mute">{value !== null && link ? `${Math.round(share)}% of your ${link} Mbps Wi-Fi link` : '\u00a0'}</small>
+      )}
     </div>
   )
 }
@@ -107,7 +133,10 @@ export function SpeedTab({ state, now }: { state: AppState; now: number }) {
   const running = speed.running
   const elapsed = running && speed.startedAt ? Math.max(0, now - speed.startedAt) : 0
   const progress = running ? Math.min(0.95, elapsed / EXPECTED_MS) : r ? 1 : 0
-  const liveMbps = (Math.max(throughput.rxBps, throughput.txBps) * 8) / 1e6
+  // The Wi-Fi interface's own byte counters, sampled each second, show the test's traffic as it happens.
+  const during = running && speed.startedAt ? throughput.history.filter((h) => h.at >= speed.startedAt!) : []
+  const liveDown = running ? during.map((h) => mbps(h.rx)) : null
+  const liveUp = running ? during.map((h) => mbps(h.tx)) : null
   const link = connection?.txRate ?? null
   const rpm = rpmLevel(r?.rpm ?? null)
   const past = speed.history.slice(0, 20)
@@ -115,22 +144,22 @@ export function SpeedTab({ state, now }: { state: AppState; now: number }) {
   return (
     <div className="speed">
       <section className="sp-hero">
-        <Dial running={running} progress={progress} liveMbps={liveMbps} seconds={Math.round(elapsed / 1000)} hasResult={!!r} />
+        <Dial running={running} progress={progress} seconds={Math.round(elapsed / 1000)} hasResult={!!r} />
         <div className="sp-results">
           <div className="sp-pair">
-            <Result label="Download" arrow="↓" value={running ? null : (r?.downMbps ?? null)} color="var(--download)" link={link} />
-            <Result label="Upload" arrow="↑" value={running ? null : (r?.upMbps ?? null)} color="var(--upload)" link={link} />
+            <Result label="Download" arrow="↓" value={r?.downMbps ?? null} live={liveDown} color="var(--download)" link={link} />
+            <Result label="Upload" arrow="↑" value={r?.upMbps ?? null} live={liveUp} color="var(--upload)" link={link} />
           </div>
           <div className="sp-mini">
             <div>
-              <small>Idle latency</small>
+              <small>Idle latency{running ? ' · after the test' : ''}</small>
               <b>
                 {running || !r?.idleLatencyMs ? <span className="skel-num sm" /> : r.idleLatencyMs}
                 <em>ms</em>
               </b>
             </div>
             <div>
-              <small>Responsiveness under load</small>
+              <small>Responsiveness under load{running ? ' · after the test' : ''}</small>
               <b>
                 {running || r?.rpm == null ? <span className="skel-num sm" /> : r.rpm}
                 <em>RPM</em>
@@ -146,9 +175,9 @@ export function SpeedTab({ state, now }: { state: AppState; now: number }) {
             {speed.error
               ? `Test failed: ${speed.error}`
               : running
-                ? 'Measuring download and upload together with Apple’s networkQuality.'
+                ? 'Live figures are the traffic on your Wi-Fi each second; Apple’s networkQuality gives the final result.'
                 : r
-                  ? `${rpmLabel(r.rpm)}. Last tested ${dayTime(r.at, now)}.`
+                  ? `${rpmLabel(r.rpm)}. Last tested ${dayTime(r.at, now)}${r.server ? ` against Apple server ${r.server}` : ''}.`
                   : 'Uses Apple’s built-in networkQuality against Apple’s test servers.'}
           </p>
         </div>

@@ -102,6 +102,8 @@ export interface SpeedResult {
   upMbps: number
   idleLatencyMs: number | null
   rpm: number | null
+  /** Apple CDN edge that served the test, chosen by Apple from where the request comes from. */
+  server?: string | null
 }
 
 export interface SpeedState {
