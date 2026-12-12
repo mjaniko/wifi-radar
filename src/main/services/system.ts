@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { promises as dns } from 'node:dns'
 import { networkInterfaces } from 'node:os'
 import { promisify } from 'node:util'
 import type { SpeedResult } from '../../shared/types'
@@ -55,4 +56,29 @@ export async function fetchPublicIp(): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+export function readNetmask(iface: string): string | null {
+  return networkInterfaces()[iface]?.find((a) => a.family === 'IPv4' && !a.internal)?.netmask ?? null
+}
+
+export async function readArp(): Promise<string> {
+  const { stdout } = await run('arp', ['-an'], { timeout: 5000 })
+  return stdout
+}
+
+export async function pingOnce(ip: string): Promise<boolean> {
+  try {
+    await run('ping', ['-c', '1', '-t', '1', '--', ip], { timeout: 2500 })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** getnameinfo goes through mDNSResponder, so Bonjour names ("Mikheils-iPhone.local") come back too. */
+export async function lookupHostname(ip: string): Promise<string | null> {
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500))
+  const lookup = dns.lookupService(ip, 80).then((r) => r.hostname, () => null)
+  return Promise.race([lookup, timeout])
 }

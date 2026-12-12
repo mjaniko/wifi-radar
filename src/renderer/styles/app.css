@@ -208,3 +208,25 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.15; }
 .levels span { display: inline-flex; gap: 6px; align-items: center; }
 .levels i { width: 14px; height: 14px; border-radius: 4px; }
 .levels i.ok { background: rgba(74, 222, 128, 0.35); } .levels i.mid { background: rgba(250, 204, 21, 0.4); } .levels i.bad { background: rgba(248, 113, 113, 0.45); } .levels i.yours { border: 2px solid var(--ink); }
+
+.devices { display: flex; flex-direction: column; gap: 10px; }
+.devices .ph h3 { font-size: 16px; }
+.dev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dev { display: grid; grid-template-columns: 36px minmax(0, 2.2fr) 8.5em 10.5em 7.5em 7.5em 56px; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 13px; user-select: text; }
+.dev.head { background: none; border: 0; padding: 0 12px; color: var(--mute); font-size: 12px; }
+.dev.offline { opacity: 0.6; }
+.dev-name { min-width: 0; }
+.dev-name b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-name small { display: block; color: var(--mute); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-name input { width: 100%; min-height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--b5); background: var(--bg); color: var(--ink); font: inherit; }
+.dev-ico { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; background: var(--card2); }
+.dev-ico svg { width: 18px; height: 18px; fill: none; stroke: var(--mute); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dev-ico.online svg { stroke: var(--ok); }
+.pres { display: inline-flex; align-items: center; gap: 6px; }
+.pres::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
+.pres.online::before { background: var(--ok); }
+.pres.idle::before { background: var(--b24); }
+.dev-act { display: flex; gap: 2px; justify-content: flex-end; }
+.tag.new { color: var(--b5); border-color: #27466e; margin-left: 8px; }
+.scan-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px; color: var(--mute); border: 1px dashed var(--line); border-radius: 12px; }
+@media (max-width: 1000px) { .dev { grid-template-columns: 36px minmax(0, 1fr) 8.5em 6.5em 56px; } .dev > :nth-child(4), .dev > :nth-child(6) { display: none; } }

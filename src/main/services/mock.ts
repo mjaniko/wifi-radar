@@ -65,6 +65,23 @@ export function mockSystem(): SystemApi {
       await new Promise((r) => setTimeout(r, 3000))
       return { at: Date.now(), downMbps: 360 + Math.round(Math.random() * 60), upMbps: 84 + Math.round(Math.random() * 12), idleLatencyMs: 14, rpm: 1840 }
     },
-    fetchPublicIp: async () => '203.0.113.42'
+    fetchPublicIp: async () => '203.0.113.42',
+    readNetmask: () => '255.255.255.0',
+    readArp: async () =>
+      [
+        ['192.168.1.1', 'a4:2b:b0:11:3c:ff'],
+        ['192.168.1.2', 'a4:2b:b0:11:3c:01'],
+        ['192.168.1.23', 'c2:82:a1:9a:22:9e'],
+        ['192.168.1.31', 'f0:18:98:5a:11:02'],
+        ['192.168.1.40', '46:9e:a6:bd:68:d7'],
+        ['192.168.1.41', '76:ec:07:8a:7c:fd'],
+        ['192.168.1.52', 'b8:27:eb:44:10:9c'],
+        ['192.168.1.60', '3c:22:fb:7e:00:41']
+      ]
+        .map(([ip, mac]) => `? (${ip}) at ${mac} on en0 ifscope [ethernet]`)
+        .join('\n'),
+    pingOnce: async (ip) => !['192.168.1.41'].includes(ip) && ['1', '2', '31', '40', '52', '60'].some((h) => ip === `192.168.1.${h}`),
+    lookupHostname: async (ip) =>
+      ({ '192.168.1.31': 'Living-Room-TV.local', '192.168.1.40': 'Ninos-iPhone.local', '192.168.1.52': 'raspberrypi.local', '192.168.1.60': 'Office-Printer.local' })[ip] ?? null
   }
 }

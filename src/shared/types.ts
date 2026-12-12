@@ -116,6 +116,7 @@ export type EventKind =
   | 'unsecured-nearby'
   | 'signal-dip'
   | 'speed-test'
+  | 'new-device'
 
 export interface AppEvent {
   at: number
@@ -148,6 +149,29 @@ export interface Settings {
   pathLossExponent: number
 }
 
+export type DeviceRole = 'this-mac' | 'router' | 'access-point'
+/** online: answered the last sweep; idle: still in the address table but silent (often a sleeping phone). */
+export type Presence = 'online' | 'idle' | 'offline'
+
+export interface Device {
+  mac: string
+  ip: string
+  hostname: string | null
+  nickname: string | null
+  role: DeviceRole | null
+  /** Randomised "private Wi-Fi address", typical of phones, tablets and laptops. */
+  privateAddress: boolean
+  presence: Presence
+  firstSeen: number
+  lastSeen: number
+}
+
+export interface DeviceScanState {
+  running: boolean
+  lastAt: number | null
+  error: string | null
+}
+
 export interface AppState {
   source: 'helper' | 'mock'
   location: LocationAuth
@@ -162,6 +186,8 @@ export interface AppState {
   signal: SignalSample[]
   events: AppEvent[]
   survey: SurveySpot[]
+  devices: Device[]
+  deviceScan: DeviceScanState
   settings: Settings
   error: string | null
 }
@@ -176,6 +202,9 @@ export interface WifiApi {
   runSpeedTest(): Promise<void>
   recordSpot(name: string): Promise<void>
   deleteSpot(id: string): Promise<void>
+  scanDevices(): Promise<void>
+  renameDevice(mac: string, nickname: string): Promise<void>
+  forgetDevice(mac: string): Promise<void>
   setSettings(patch: Partial<Settings>): Promise<void>
   copy(text: string): void
   openMain(): void

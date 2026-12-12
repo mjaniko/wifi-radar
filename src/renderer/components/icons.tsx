@@ -37,6 +37,12 @@ export const TabIcons = {
       <circle cx="12" cy="12" r="4" />
     </>
   ),
+  devices: tabIcon(
+    <>
+      <rect x="3" y="5" width="12" height="9" rx="1" />
+      <path d="M2 17h14M18 8h4v11h-4z" />
+    </>
+  ),
   channels: tabIcon(<path d="M5 20v-6M10 20V9M15 20v-8M20 20V4" />),
   speed: tabIcon(<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5" />),
   monitoring: tabIcon(

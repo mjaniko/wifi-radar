@@ -8,11 +8,13 @@ import type {
 } from '../../shared/types'
 import type { Counters } from './parse'
 import type { WifiSource } from './helper'
+import { DeviceTracker, type DeviceSystem, type StoredDevice } from './devices'
 import { EventDetector } from './events'
 import { JsonFile, JsonlStore } from './store'
 import { NetworkTracker } from './tracker'
 
-export interface SystemApi {
+export interface SystemApi extends DeviceSystem {
+  readNetmask(iface: string): string | null
   readCounters(iface: string): Promise<Counters | null>
   readRoute(): Promise<{ gateway: string | null; iface: string | null }>
   readDns(): Promise<string[]>
@@ -79,6 +81,7 @@ export class Engine extends EventEmitter {
   private readonly now: () => number
   private readonly tracker = new NetworkTracker()
   private readonly detector: EventDetector
+  private readonly devices: DeviceTracker
   private readonly stores
   private known = new Set<string>()
   private rawConn: RawConnection | null = null
@@ -122,8 +125,12 @@ export class Engine extends EventEmitter {
       events: this.stores.events.load(now).sort((a, b) => b.at - a.at).slice(0, MAX_EVENTS),
       survey: this.stores.survey.readArray<SurveySpot>(),
       settings: sanitizeSettings(DEFAULT_SETTINGS, this.stores.settings.read(DEFAULT_SETTINGS)),
+      devices: [],
+      deviceScan: { running: false, lastAt: null, error: null },
       error: null
     }
+    this.devices = new DeviceTracker(this.sys, new JsonFile<StoredDevice[]>(join(dir, 'devices.json')), this.now)
+    this.state.devices = this.devices.list()
     const recentWarnings = this.state.events.filter((e) => e.kind === 'unsecured-nearby' && e.ref && now - e.at < DAY)
     this.detector = new EventDetector(recentWarnings.map((e) => e.ref!))
   }
@@ -143,6 +150,7 @@ export class Engine extends EventEmitter {
     this.every(60_000, 'known', () => this.pollKnown())
     this.every(10_000, 'auth', () => (this.state.location === 'authorized' ? Promise.resolve() : this.pollAuth()))
     this.every(5 * 60_000, 'pubip', () => this.pollPublicIp())
+    this.every(5 * 60_000, 'devices', () => this.sweepDevices())
   }
 
   stop(): void {
@@ -198,6 +206,22 @@ export class Engine extends EventEmitter {
     this.queueEmit()
   }
 
+  scanDevices(): Promise<void> {
+    return this.guard('devices', () => this.sweepDevices())
+  }
+
+  renameDevice(mac: string, nickname: string): void {
+    this.devices.rename(mac, nickname)
+    this.state.devices = this.devices.list()
+    this.queueEmit()
+  }
+
+  forgetDevice(mac: string): void {
+    this.devices.forget(mac)
+    this.state.devices = this.devices.list()
+    this.queueEmit()
+  }
+
   setSettings(patch: Partial<Settings>): void {
     const before = this.state.settings
     this.state.settings = sanitizeSettings(before, patch)
@@ -213,6 +237,7 @@ export class Engine extends EventEmitter {
     if (this.state.location === 'notDetermined') await this.requestLocation()
     await Promise.all([this.pollKnown(), this.pollConnection(), this.pollNetInfo(), this.pollPublicIp()])
     await this.guard('scan', () => this.scan())
+    await this.guard('devices', () => this.sweepDevices())
   }
 
   private every(ms: number, key: string, fn: () => Promise<void>): void {
@@ -265,6 +290,27 @@ export class Engine extends EventEmitter {
     }
     this.refreshNetworks()
     if (changed) void this.guard('net', () => this.pollNetInfo())
+    this.queueEmit()
+  }
+
+  private async sweepDevices(): Promise<void> {
+    this.state.deviceScan = { ...this.state.deviceScan, running: true }
+    this.queueEmit()
+    const iface = this.state.net.interface
+    try {
+      const events = await this.devices.sweep({
+        iface,
+        ip: this.state.net.ip ?? this.sys.readIPv4(iface),
+        netmask: this.sys.readNetmask(iface),
+        router: this.state.net.router,
+        bssids: new Set(this.state.networks.flatMap((n) => (n.bssid ? [n.bssid.toLowerCase()] : [])))
+      })
+      this.addEvents(events)
+      this.state.deviceScan = { running: false, lastAt: this.now(), error: null }
+    } catch (err) {
+      this.state.deviceScan = { ...this.state.deviceScan, running: false, error: (err as Error).message }
+    }
+    this.state.devices = this.devices.list()
     this.queueEmit()
   }
 

@@ -15,6 +15,7 @@ export class AlertPolicy {
   private weakAlerted = false
 
   onEvent(e: AppEvent): Alert | null {
+    if (e.kind === 'new-device') return { title: 'New device on your network', body: e.text }
     if (e.kind === 'connect' && e.warn) {
       return { title: 'Unsecured Wi-Fi', body: `${e.text}. Others nearby can read unencrypted traffic.` }
     }

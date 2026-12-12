@@ -3,6 +3,7 @@ import type { AppState } from '../../shared/types'
 import { TabIcons } from '../components/icons'
 import { useNow, useStored, useWifiState } from '../lib/useWifi'
 import { RadarTab } from '../tabs/Radar/RadarTab'
+import { DevicesTab } from '../tabs/Devices/DevicesTab'
 import { ChannelsTab } from '../tabs/Channels/ChannelsTab'
 import { SpeedTab } from '../tabs/Speed/SpeedTab'
 import { MonitoringTab } from '../tabs/Monitoring/MonitoringTab'
@@ -12,14 +13,16 @@ import { Hero } from './Hero'
 import { LocationBanner } from './LocationBanner'
 import { SettingsDialog } from './SettingsDialog'
 
-const TABS = ['radar', 'channels', 'speed', 'monitoring', 'survey'] as const
+const TABS = ['radar', 'devices', 'channels', 'speed', 'monitoring', 'survey'] as const
 type Tab = (typeof TABS)[number]
-const LABELS: Record<Tab, string> = { radar: 'Radar', channels: 'Channels', speed: 'Speed', monitoring: 'Monitoring', survey: 'Survey' }
+const LABELS: Record<Tab, string> = { radar: 'Radar', devices: 'Devices', channels: 'Channels', speed: 'Speed', monitoring: 'Monitoring', survey: 'Survey' }
 
 function panel(tab: Tab, state: AppState, now: number): ReactNode {
   switch (tab) {
     case 'radar':
       return <RadarTab state={state} />
+    case 'devices':
+      return <DevicesTab state={state} now={now} />
     case 'channels':
       return <ChannelsTab state={state} />
     case 'speed':
