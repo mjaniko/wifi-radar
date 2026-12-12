@@ -6,8 +6,20 @@
   <string>app.wifiradar.scanner</string>
   <key>CFBundleName</key>
   <string>Wi-Fi Radar Scanner</string>
+  <key>CFBundleDisplayName</key>
+  <string>Wi-Fi Radar Scanner</string>
+  <key>CFBundleExecutable</key>
+  <string>wifi-scanner</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
   <key>CFBundleShortVersionString</key>
   <string>0.1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <key>LSUIElement</key>
+  <true/>
   <key>NSLocationUsageDescription</key>
   <string>Wi-Fi Radar needs Location Services to read the names of nearby Wi-Fi networks.</string>
   <key>NSLocationWhenInUseUsageDescription</key>

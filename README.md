@@ -7,7 +7,7 @@ channel congestion, speed tests, monitoring and a room-by-room survey, plus a me
 
 ```sh
 npm install
-npm run build:helper   # builds the Swift CoreWLAN helper into resources/bin
+npm run build:helper   # builds the Swift helper as resources/bin/Wi-Fi Radar Scanner.app
 npm run dev            # Electron with hot reload
 ```
 
@@ -21,9 +21,11 @@ npm run package   # dist/mac-arm64/Wi-Fi Radar.app (ad-hoc signed)
 npm run dist      # also a .dmg
 ```
 
-On first launch, click **Allow Location** in the banner. Since macOS 14, network names and
-BSSIDs stay hidden until the app has Location access; signal, band, channel and security work
-without it.
+Since macOS 14, network names and BSSIDs stay hidden until the scanner has Location access.
+The scanner runs as its own background app, "Wi-Fi Radar Scanner", so macOS can grant it:
+allow it when prompted, or turn it on in System Settings → Privacy & Security → Location
+Services. Signal, band, channel and security work without it. Rebuilding the app gives it a new
+ad-hoc signature, so the switch may need turning on again.
 
 ## Checks
 
@@ -38,7 +40,7 @@ The screenshot variables capture a tab (or `WIFI_RADAR_SCREENSHOT_PAGE=menubar`)
 
 | Part | Where | Does |
 | --- | --- | --- |
-| Swift helper | `native/wifi-scanner` | CoreWLAN scan, current connection, saved networks; JSON lines over stdio |
+| Swift helper | `native/wifi-scanner` | CoreWLAN scan, current connection, saved networks; JSON lines over a Unix socket |
 | Engine | `src/main/services` | Polls the helper, smooths signal, matches the connected AP, events, history |
 | Menu bar | `src/main/tray` | Tray title with live speed and the popover window |
 | Alerts | `src/main/notifications` | Unsecured joins and sustained weak signal |

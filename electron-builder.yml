@@ -6,8 +6,8 @@ files:
   - out/**
   - package.json
 extraResources:
-  - from: resources/bin/wifi-scanner
-    to: bin/wifi-scanner
+  - from: "resources/bin/Wi-Fi Radar Scanner.app"
+    to: "Wi-Fi Radar Scanner.app"
   - from: resources/icons
     to: icons
 asar: true

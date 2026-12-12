@@ -17,7 +17,7 @@ let mainWindow: BrowserWindow | null = null
 let quitting = false
 
 function helperPath(): string {
-  return app.isPackaged ? join(process.resourcesPath, 'bin', 'wifi-scanner') : join(app.getAppPath(), 'resources', 'bin', 'wifi-scanner')
+  return app.isPackaged ? join(process.resourcesPath, 'Wi-Fi Radar Scanner.app') : join(app.getAppPath(), 'resources', 'bin', 'Wi-Fi Radar Scanner.app')
 }
 
 function createEngine(): Engine {
