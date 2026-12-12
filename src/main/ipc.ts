@@ -20,8 +20,8 @@ export function registerIpc(engine: Engine, hooks: WindowHooks): void {
   ipcMain.handle(IPC.scanDevices, () => engine.scanDevices())
   ipcMain.handle(IPC.renameDevice, (_e, mac: unknown, name: unknown) => engine.renameDevice(String(mac), String(name ?? '')))
   ipcMain.handle(IPC.forgetDevice, (_e, mac: unknown) => engine.forgetDevice(String(mac)))
-  ipcMain.handle(IPC.connect, (_e, ssid: unknown, password: unknown) =>
-    engine.connect(String(ssid ?? ''), typeof password === 'string' && password ? password : null)
+  ipcMain.handle(IPC.connect, (_e, ssid: unknown, password: unknown, bssid: unknown) =>
+    engine.connect(String(ssid ?? ''), typeof password === 'string' && password ? password : null, typeof bssid === 'string' ? bssid : null)
   )
   ipcMain.on(IPC.openWifiSettings, () => void shell.openExternal('x-apple.systempreferences:com.apple.wifi-settings-extension'))
   ipcMain.handle(IPC.setSettings, (_e, patch: unknown) => engine.setSettings((patch ?? {}) as Partial<Settings>))

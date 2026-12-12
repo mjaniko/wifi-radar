@@ -10,7 +10,7 @@ export interface WifiSource extends EventEmitter {
   readonly kind: 'helper' | 'mock'
   start(): void
   stop(): void
-  request<T>(cmd: string, timeoutMs?: number): Promise<T>
+  request<T>(cmd: string, timeoutMs?: number, args?: Record<string, unknown>): Promise<T>
 }
 
 interface Pending {
@@ -60,7 +60,7 @@ export class HelperClient extends EventEmitter implements WifiSource {
     this.failAll(new Error('Wi-Fi helper stopped'))
   }
 
-  request<T>(cmd: string, timeoutMs = 15_000): Promise<T> {
+  request<T>(cmd: string, timeoutMs = 15_000, args?: Record<string, unknown>): Promise<T> {
     const channel = this.channel
     if (!channel) return Promise.reject(new Error('Wi-Fi helper is not running'))
     const id = this.nextId++
@@ -70,7 +70,7 @@ export class HelperClient extends EventEmitter implements WifiSource {
         reject(new Error(`Wi-Fi helper timed out on ${cmd}`))
       }, timeoutMs)
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer })
-      channel.write(JSON.stringify({ id, cmd }) + '\n')
+      channel.write(JSON.stringify(args ? { id, cmd, args } : { id, cmd }) + '\n')
     })
   }
 

@@ -190,6 +190,8 @@ export interface JoinState {
   ssid: string | null
   running: boolean
   error: string | null
+  /** The last attempt showed a password is needed, even for a saved network. */
+  needsPassword: boolean
 }
 
 export interface AppState {
@@ -226,7 +228,7 @@ export interface WifiApi {
   scanDevices(): Promise<void>
   renameDevice(mac: string, nickname: string): Promise<void>
   forgetDevice(mac: string): Promise<void>
-  connect(ssid: string, password?: string): Promise<void>
+  connect(ssid: string, password?: string, bssid?: string): Promise<void>
   openWifiSettings(): void
   setSettings(patch: Partial<Settings>): Promise<void>
   copy(text: string): void

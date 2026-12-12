@@ -15,6 +15,8 @@ const SAMPLE: RawNetwork[] = [
   { ssid: 'OldRouter', bssid: '00:14:bf:3e:77:90', rssi: -83, noise: -90, channel: 3, band: '2.4', width: 20, security: ['wep'] }
 ]
 
+const KNOWN = ['Home-5G', 'Home', 'Office_6E', 'Cafe Guest', 'eduroam']
+
 const jitter = (v: number, by: number) => Math.round(v + (Math.random() * 2 - 1) * by)
 
 /** Stand-in for the Swift helper so the UI can be developed off macOS or without Wi-Fi. */
@@ -30,7 +32,7 @@ export class MockSource extends EventEmitter implements WifiSource {
 
   stop(): void {}
 
-  async request<T>(cmd: string): Promise<T> {
+  async request<T>(cmd: string, _timeoutMs?: number, args?: Record<string, unknown>): Promise<T> {
     switch (cmd) {
       case 'scan':
         await new Promise((r) => setTimeout(r, 400))
@@ -46,8 +48,19 @@ export class MockSource extends EventEmitter implements WifiSource {
         }
         return conn as T
       }
+      case 'join': {
+        await new Promise((r) => setTimeout(r, 800))
+        const { ssid, password } = (args ?? {}) as { ssid?: string; password?: string | null }
+        const target = SAMPLE.find((n) => n.ssid === ssid)
+        if (!target) throw new Error('JOIN|0|0|not-found')
+        const secured = !target.security.includes('none')
+        if (secured && !password && !KNOWN.includes(ssid!)) throw new Error('JOIN|0|1|no-saved-password')
+        if (password === 'wrongpassword') throw new Error('JOIN|-3924|1|Invalid PMK')
+        this.joined = ssid!
+        return {} as T
+      }
       case 'known':
-        return ['Home-5G', 'Home', 'Office_6E', 'Cafe Guest', 'eduroam'] as T
+        return KNOWN as T
       case 'auth':
       case 'request-auth':
         return 'authorized' as T
@@ -57,7 +70,7 @@ export class MockSource extends EventEmitter implements WifiSource {
   }
 }
 
-export function mockSystem(source?: MockSource): SystemApi {
+export function mockSystem(): SystemApi {
   let rx = 0
   let tx = 0
   return {
@@ -73,14 +86,6 @@ export function mockSystem(source?: MockSource): SystemApi {
     fetchPublicIp: async () => '203.0.113.42',
     readNetmask: () => '255.255.255.0',
     readMac: () => 'c2:82:a1:9a:22:9e',
-    joinNetwork: async (_iface, ssid, password) => {
-      await new Promise((r) => setTimeout(r, 1500))
-      const target = SAMPLE.find((n) => n.ssid === ssid)
-      if (!target) return 'Network not found; it may be out of range'
-      if (password === 'wrongpassword') return 'Wrong password, or the network refused the connection'
-      if (source) source.joined = ssid
-      return null
-    },
     readArp: async () =>
       [
         ['192.168.1.1', 'a4:2b:b0:11:3c:ff'],

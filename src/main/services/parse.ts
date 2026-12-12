@@ -70,12 +70,25 @@ export function parseHelperLine(line: string): HelperMessage | null {
   return { kind: 'reply', id: msg.id, ok: false, error: String(msg.error ?? 'helper error') }
 }
 
-/** networksetup exits 0 even on failure, so the outcome is in its text; null means it joined. */
-export function parseJoinOutput(text: string): string | null {
-  const t = text.trim()
-  if (!t) return null
-  if (/could not find network/i.test(t)) return 'Network not found; it may be out of range'
-  if (/-3905|-3906|password|auth/i.test(t)) return 'Wrong password, or the network refused the connection'
-  if (/failed|error/i.test(t)) return 'macOS could not join the network'
-  return null
+export interface JoinError {
+  message: string
+  needsPassword: boolean
+}
+
+const WRONG_PASSWORD = new Set([-3912, -3924, -3925])
+
+/** Turns the scanner's "JOIN|code|needsPassword|text" errors into something a person can act on. */
+export function parseJoinError(raw: string, ssid: string): JoinError {
+  const m = raw.match(/^JOIN\|(-?\d+)\|([01])\|(.*)$/s)
+  if (!m) return { message: `Couldn’t join ${ssid}: ${raw}`, needsPassword: false }
+  const code = Number(m[1])
+  const needsPassword = m[2] === '1'
+  const text = m[3]!
+  if (text === 'not-found') return { message: `${ssid} isn’t in range right now.`, needsPassword: false }
+  if (text === 'no-saved-password') return { message: `macOS didn’t share the saved password for ${ssid}. Type it below to connect.`, needsPassword: true }
+  if (WRONG_PASSWORD.has(code)) return { message: `Wrong password for ${ssid}. Check it and try again.`, needsPassword: true }
+  if (code === -3930) return { message: 'macOS didn’t allow switching networks. It may require an administrator to change Wi-Fi networks.', needsPassword: false }
+  if (code === -3905 || code === -3909 || code === -3913) return { message: `${ssid} didn’t accept the connection (macOS error ${code}). Move closer or try again.`, needsPassword: false }
+  if (code === -3900 && needsPassword) return { message: `macOS rejected the request for ${ssid} (error −3900). Type the password below to try again.`, needsPassword: true }
+  return { message: `Couldn’t join ${ssid}: ${text} (macOS error ${code}).`, needsPassword }
 }

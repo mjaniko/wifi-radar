@@ -26,7 +26,7 @@ function createEngine(): Engine {
   const source = mock ? new MockSource() : new HelperClient(bin)
   return new Engine({
     source,
-    system: source instanceof MockSource ? mockSystem(source) : system,
+    system: source instanceof MockSource ? mockSystem() : system,
     dataDir: join(app.getPath('userData'), mock ? 'history-sample' : 'history')
   })
 }

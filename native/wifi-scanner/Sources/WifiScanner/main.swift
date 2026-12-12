@@ -33,7 +33,7 @@ func emit(_ object: [String: Any]) {
     }
 }
 
-func handle(_ cmd: String) throws -> Any {
+func handle(_ cmd: String, _ args: [String: Any] = [:]) throws -> Any {
     if cmd == "auth" { return location.status }
     if cmd == "request-auth" {
         DispatchQueue.main.async { location.request() }
@@ -49,15 +49,46 @@ func handle(_ cmd: String) throws -> Any {
     case "known":
         let profiles = iface.configuration()?.networkProfiles.array as? [CWNetworkProfile] ?? []
         return profiles.compactMap(\.ssid)
+    case "join":
+        return try join(iface, args)
     default:
         throw HelperError.unknownCommand(cmd)
     }
 }
 
+/// Errors come back as "JOIN|<code>|<needs password 0/1>|<message>" so the app can explain them.
+func join(_ iface: CWInterface, _ args: [String: Any]) throws -> Any {
+    guard let ssid = args["ssid"] as? String, let ssidData = ssid.data(using: .utf8) else { throw HelperError.unknownCommand("join") }
+    let bssid = (args["bssid"] as? String)?.lowercased()
+    var password = args["password"] as? String
+
+    let found = (try? iface.scanForNetworks(withSSID: ssidData)) ?? []
+    guard let target = found.first(where: { $0.bssid?.lowercased() == bssid }) ?? found.max(by: { $0.rssiValue < $1.rssiValue }) else {
+        throw HelperError.join(code: 0, needsPassword: false, message: "not-found")
+    }
+    let open = target.supportsSecurity(.none) || target.supportsSecurity(.OWE)
+    if password == nil && !open {
+        // A saved network's password lives in the keychain; macOS may ask the user to allow access.
+        var saved: NSString?
+        if CWKeychainFindWiFiPassword(.user, ssidData, &saved) == errSecSuccess || CWKeychainFindWiFiPassword(.system, ssidData, &saved) == errSecSuccess {
+            password = saved as String?
+        }
+        if password == nil { throw HelperError.join(code: 0, needsPassword: true, message: "no-saved-password") }
+    }
+    do {
+        try iface.associate(to: target, password: open ? nil : password)
+    } catch let err as NSError {
+        throw HelperError.join(code: err.code, needsPassword: !open, message: err.localizedDescription)
+    }
+    return encode(iface)
+}
+
 enum HelperError: Error, CustomStringConvertible {
     case noInterface, unknownCommand(String)
+    case join(code: Int, needsPassword: Bool, message: String)
     var description: String {
         switch self {
+        case .join(let code, let needsPassword, let message): return "JOIN|\(code)|\(needsPassword ? 1 : 0)|\(message)"
         case .noInterface: return "No Wi-Fi interface found"
         case .unknownCommand(let c): return "Unknown command: \(c)"
         }
@@ -113,7 +144,7 @@ Thread.detachNewThread {
               let id = msg["id"], let cmd = msg["cmd"] as? String
         else { return }
         (cmd == "scan" ? scanQueue : work).async {
-            do { emit(["id": id, "ok": true, "data": try handle(cmd)]) }
+            do { emit(["id": id, "ok": true, "data": try handle(cmd, msg["args"] as? [String: Any] ?? [:])]) }
             catch { emit(["id": id, "ok": false, "error": "\(error)"]) }
         }
     }

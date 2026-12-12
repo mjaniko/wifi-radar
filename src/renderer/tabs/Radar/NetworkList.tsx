@@ -32,10 +32,11 @@ function ConnectBox({ n, join }: { n: Network; join: JoinState }) {
       </div>
     )
   }
-  const needsPassword = !n.security.unsecured && n.status !== 'saved' && n.security.label !== 'Enhanced Open'
+  const secured = !n.security.unsecured && n.security.label !== 'Enhanced Open'
+  const needsPassword = secured && (n.status !== 'saved' || (mine && join.needsPassword))
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void window.wifi.connect(n.ssid!, needsPassword ? password : undefined)
+    void window.wifi.connect(n.ssid!, needsPassword ? password : undefined, n.bssid ?? undefined)
     setPassword('')
   }
   return (
@@ -67,7 +68,7 @@ function ConnectBox({ n, join }: { n: Network; join: JoinState }) {
           <StatusIcon status="poor" /> Open network: others nearby can see what you send.
         </span>
       )}
-      {n.status === 'saved' && !needsPassword && !n.security.unsecured && <span className="join-note">Uses the password already saved on this Mac.</span>}
+      {n.status === 'saved' && !needsPassword && secured && <span className="join-note">Uses the password saved on this Mac; macOS may ask you to allow access to it.</span>}
       {needsPassword && <span className="join-note">Sent straight to macOS; Wi-Fi Radar doesn’t store it.</span>}
       {error && <span className="err">{error}</span>}
     </form>
