@@ -23,6 +23,11 @@ export function registerIpc(engine: Engine, hooks: WindowHooks): void {
   ipcMain.on(IPC.openMain, () => hooks.openMain())
   ipcMain.on(IPC.openSettings, () => hooks.openSettings())
   ipcMain.on(IPC.openLocationSettings, () => void shell.openExternal(LOCATION_SETTINGS))
+  ipcMain.on(IPC.openRouterSettings, () => {
+    // Use the engine's own gateway, never an address supplied by the page.
+    const router = engine.state.net.router
+    if (router && /^[\d.]+$|^[\da-fA-F:]+$/.test(router)) void shell.openExternal(router.includes(':') ? `http://[${router}]` : `http://${router}`)
+  })
   ipcMain.on(IPC.quit, () => hooks.quit())
 
   engine.on('state', (state) => {

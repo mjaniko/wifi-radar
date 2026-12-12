@@ -11,6 +11,7 @@ export const IPC = {
   openMain: 'wifi:open-main',
   openSettings: 'wifi:open-settings',
   openLocationSettings: 'wifi:open-location-settings',
+  openRouterSettings: 'wifi:open-router-settings',
   requestLocation: 'wifi:request-location',
   quit: 'wifi:quit'
 } as const

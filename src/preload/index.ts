@@ -21,6 +21,7 @@ const api: WifiApi = {
   openMain: () => ipcRenderer.send(IPC.openMain),
   openSettings: () => ipcRenderer.send(IPC.openSettings),
   openLocationSettings: () => ipcRenderer.send(IPC.openLocationSettings),
+  openRouterSettings: () => ipcRenderer.send(IPC.openRouterSettings),
   requestLocation: () => ipcRenderer.invoke(IPC.requestLocation),
   quit: () => ipcRenderer.send(IPC.quit)
 }

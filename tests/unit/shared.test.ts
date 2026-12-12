@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { classifySecurity } from '../../src/shared/security'
 import { estimateDistance, phyInfo, quality, signalLevel } from '../../src/shared/signal'
-import { load24, load5, recommend24, recommend5 } from '../../src/shared/channels'
+import { BLOCKS_5, blockOf, load24, plan24, plan5, recommend24 } from '../../src/shared/channels'
 
 describe('classifySecurity', () => {
   it('reads a real WPA2/WPA3 transition access point despite umbrella flags', () => {
@@ -52,23 +52,48 @@ describe('signal helpers', () => {
 })
 
 describe('channel planning', () => {
-  const nets = [
-    { band: '2.4' as const, channel: 1, width: 20, rssi: -50 },
-    { band: '2.4' as const, channel: 6, width: 20, rssi: -60 },
-    { band: '5' as const, channel: 36, width: 80, rssi: -50 },
-    { band: '5' as const, channel: 149, width: 80, rssi: -80 }
-  ]
+  const n = (ssid: string, band: '2.4' | '5', channel: number, rssi: number, width = 20) => ({ ssid, band, channel, rssi, width })
+
   it('spreads 2.4 GHz load over neighbouring channels and picks the quietest of 1/6/11', () => {
-    const load = load24(nets)
+    const load = load24([n('a', '2.4', 1, -50), n('b', '2.4', 6, -60)])
     expect(load).toHaveLength(13)
     expect(load[2]).toBeGreaterThan(0)
     expect(load[10]).toBe(0)
     expect(recommend24(load)).toBe(11)
   })
-  it('groups 5 GHz and avoids DFS on a tie', () => {
-    const loads = load5(nets)
-    expect(loads.map((l) => l.count)).toEqual([1, 0, 0, 1])
-    expect(recommend5(loads).label).toBe('52–64')
-    expect(recommend5(load5([])).label).toBe('36–48')
+
+  it('treats every radio named like your network as yours, not as interference', () => {
+    const nets = [n('Home', '2.4', 1, -47), n('Home', '2.4', 1, -88), n('Home', '5', 149, -52, 80), n('kreki', '2.4', 6, -81)]
+    const p = plan24(nets, 'Home')
+    expect(p.yourChannel).toBe(1)
+    expect(p.neighbours.map((x) => x.ssid)).toEqual([])
+    expect(p.crowding).toBe('Clear')
+    expect(p.changeNeeded).toBe(false)
+  })
+
+  it('recommends moving only when another channel is clearly quieter', () => {
+    const p = plan24([n('Home', '2.4', 6, -50), n('x', '2.4', 6, -45), n('y', '2.4', 5, -60)], 'Home')
+    expect(p.crowding).toBe('Crowded')
+    expect(p.changeNeeded).toBe(true)
+    expect(p.bestSlot + 1).not.toBe(6)
+    expect(p.neighbours.map((x) => x.ssid)).toEqual(['x', 'y'])
+  })
+
+  it('keeps your 5 GHz block when nothing is quieter, instead of suggesting a pointless move', () => {
+    const p = plan5([n('Home', '5', 149, -52, 80)], 'Home')
+    expect(p.yourSlot).toBe(blockOf(149))
+    expect(p.bestSlot).toBe(p.yourSlot)
+    expect(p.changeNeeded).toBe(false)
+    expect(p.crowding).toBe('Clear')
+  })
+
+  it('suggests a quieter 5 GHz block, preferring non-DFS ones', () => {
+    const p = plan5([n('Home', '5', 149, -50, 80), n('x', '5', 153, -40, 80)], 'Home')
+    expect(p.changeNeeded).toBe(true)
+    expect(BLOCKS_5[p.bestSlot]!.label).toBe('36–48')
+  })
+
+  it('has no plan for a band you are not on', () => {
+    expect(plan5([n('x', '5', 36, -60)], 'Home')).toMatchObject({ yourChannel: null, crowding: null, changeNeeded: false })
   })
 })
