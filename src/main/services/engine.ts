@@ -317,7 +317,9 @@ export class Engine extends EventEmitter {
 
   private async pollPublicIp(): Promise<void> {
     if (!this.state.settings.publicIp) return
-    this.state.net = { ...this.state.net, publicIp: await this.sys.fetchPublicIp() }
+    // Await before spreading: a spread taken earlier would undo IP/router updates made meanwhile.
+    const publicIp = await this.sys.fetchPublicIp()
+    this.state.net = { ...this.state.net, publicIp }
     this.queueEmit()
   }
 

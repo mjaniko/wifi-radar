@@ -62,6 +62,19 @@ describe('Engine with the mock source', () => {
   }, 10_000)
 })
 
+describe('Engine network info', () => {
+  it('keeps IP and router when the public IP arrives after them', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'wifi-radar-'))
+    dirs.push(dataDir)
+    const system = { ...mockSystem(), fetchPublicIp: () => new Promise<string>((r) => setTimeout(() => r('203.0.113.9'), 300)) }
+    const engine = new Engine({ source: new MockSource(), system, dataDir })
+    engine.start()
+    const s = await waitFor(engine, (s) => s.net.publicIp !== null)
+    engine.stop()
+    expect(s.net).toMatchObject({ ip: '192.168.1.23', router: '192.168.1.1', publicIp: '203.0.113.9' })
+  })
+})
+
 describe('engine helpers', () => {
   it('rejects ping hosts that could be read as options', () => {
     expect(sanitizeSettings(DEFAULT_SETTINGS, { pingHost: '-c 100' }).pingHost).toBe('1.1.1.1')
