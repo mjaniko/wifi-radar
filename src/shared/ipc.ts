@@ -11,6 +11,8 @@ export const IPC = {
   forgetDevice: 'wifi:forget-device',
   connect: 'wifi:connect',
   openWifiSettings: 'wifi:open-wifi-settings',
+  inspectConnections: 'wifi:inspect-connections',
+  revealInFinder: 'wifi:reveal-in-finder',
   setSettings: 'wifi:set-settings',
   copy: 'wifi:copy',
   openMain: 'wifi:open-main',

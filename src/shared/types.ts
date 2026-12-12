@@ -196,6 +196,62 @@ export interface JoinState {
   needsPassword: boolean
 }
 
+export type SignerKind = 'apple' | 'developer' | 'adhoc' | 'unsigned' | 'script' | 'unknown'
+
+export interface Signer {
+  kind: SignerKind
+  /** Developer name from the certificate, e.g. "Google LLC". */
+  name: string | null
+}
+
+export type Direction = 'listening' | 'outbound' | 'inbound' | 'other'
+
+export interface NetConn {
+  proto: 'TCP' | 'UDP'
+  local: string
+  remote: string | null
+  remoteHost: string | null
+  state: string | null
+  direction: Direction
+}
+
+export interface NetProcess {
+  pid: number
+  name: string
+  path: string | null
+  user: string | null
+  signer: Signer
+  bytesIn: number | null
+  bytesOut: number | null
+  conns: NetConn[]
+  /** Ports this process accepts connections on from other devices, not just this Mac. */
+  exposedPorts: number[]
+}
+
+export interface StartupItem {
+  label: string
+  file: string
+  scope: 'user' | 'all users' | 'system'
+  program: string | null
+  signer: Signer
+}
+
+export interface Finding {
+  severity: 'poor' | 'fair' | 'info'
+  title: string
+  detail: string
+  path: string | null
+}
+
+export interface ConnectionsReport {
+  at: number
+  processes: NetProcess[]
+  startup: StartupItem[]
+  findings: Finding[]
+  /** Processes owned by root don't show their sockets without admin rights. */
+  partial: boolean
+}
+
 export interface AppState {
   source: 'helper' | 'mock'
   location: LocationAuth
@@ -232,6 +288,8 @@ export interface WifiApi {
   forgetDevice(mac: string): Promise<void>
   connect(ssid: string, password?: string, bssid?: string): Promise<void>
   openWifiSettings(): void
+  inspectConnections(): Promise<ConnectionsReport>
+  revealInFinder(path: string): void
   setSettings(patch: Partial<Settings>): Promise<void>
   copy(text: string): void
   openMain(): void

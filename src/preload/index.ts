@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC } from '../shared/ipc'
-import type { AppState, Settings, UiCommand, WifiApi } from '../shared/types'
+import type { AppState, ConnectionsReport, Settings, UiCommand, WifiApi } from '../shared/types'
 
 function listen<T>(channel: string, cb: (value: T) => void): () => void {
   const handler = (_e: IpcRendererEvent, value: T) => cb(value)
@@ -21,6 +21,8 @@ const api: WifiApi = {
   forgetDevice: (mac: string) => ipcRenderer.invoke(IPC.forgetDevice, mac),
   connect: (ssid: string, password?: string, bssid?: string) => ipcRenderer.invoke(IPC.connect, ssid, password, bssid),
   openWifiSettings: () => ipcRenderer.send(IPC.openWifiSettings),
+  inspectConnections: () => ipcRenderer.invoke(IPC.inspectConnections) as Promise<ConnectionsReport>,
+  revealInFinder: (path: string) => ipcRenderer.send(IPC.revealInFinder, path),
   setSettings: (patch: Partial<Settings>) => ipcRenderer.invoke(IPC.setSettings, patch),
   copy: (text: string) => ipcRenderer.send(IPC.copy, text),
   openMain: () => ipcRenderer.send(IPC.openMain),

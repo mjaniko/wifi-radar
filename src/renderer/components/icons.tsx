@@ -44,6 +44,7 @@ export const TabIcons = {
       <path d="M2 17h14M18 8h4v11h-4z" />
     </>
   ),
+  security: tabIcon(<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" />),
   channels: tabIcon(<path d="M5 20v-6M10 20V9M15 20v-8M20 20V4" />),
   speed: tabIcon(<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5" />),
   monitoring: tabIcon(

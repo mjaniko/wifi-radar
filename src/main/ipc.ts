@@ -1,6 +1,7 @@
 import { BrowserWindow, clipboard, ipcMain, shell } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { Settings } from '../shared/types'
+import { inspectConnections } from './services/inspect'
 import type { Engine } from './services/engine'
 
 export interface WindowHooks {
@@ -24,6 +25,17 @@ export function registerIpc(engine: Engine, hooks: WindowHooks): void {
     engine.connect(String(ssid ?? ''), typeof password === 'string' && password ? password : null, typeof bssid === 'string' ? bssid : null)
   )
   ipcMain.on(IPC.openWifiSettings, () => void shell.openExternal('x-apple.systempreferences:com.apple.wifi-settings-extension'))
+  // Reveal only paths the last report found, never an arbitrary path from the page.
+  let reported = new Set<string>()
+  ipcMain.handle(IPC.inspectConnections, async () => {
+    const selfPath = process.execPath.replace(/\/Contents\/MacOS\/[^/]+$/, '')
+    const report = await inspectConnections(selfPath)
+    reported = new Set([...report.processes.map((p) => p.path), ...report.startup.flatMap((s) => [s.file, s.program]), ...report.findings.map((f) => f.path)].filter((p): p is string => !!p))
+    return report
+  })
+  ipcMain.on(IPC.revealInFinder, (_e, path: unknown) => {
+    if (typeof path === 'string' && reported.has(path)) shell.showItemInFolder(path)
+  })
   ipcMain.handle(IPC.setSettings, (_e, patch: unknown) => engine.setSettings((patch ?? {}) as Partial<Settings>))
   ipcMain.handle(IPC.requestLocation, () => engine.requestLocation())
   ipcMain.on(IPC.copy, (_e, text: unknown) => clipboard.writeText(String(text).slice(0, 200)))
