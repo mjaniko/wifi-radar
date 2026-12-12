@@ -10,6 +10,23 @@ const RMIN = -92
 const RINGS = [-40, -55, -70, -85]
 const MAC_CLEAR = { a: Math.PI / 2, r: 22, size: 24 }
 
+/** Signal ranges between the rings, strongest first; `hi`/`lo` are the dBm edges. */
+const BANDS = [
+  { hi: 0, lo: -40, color: '74,222,128', label: 'Stronger than −40 dBm', note: 'Excellent' },
+  { hi: -40, lo: -55, color: '163,230,53', label: '−40 to −55 dBm', note: 'Excellent' },
+  { hi: -55, lo: -70, color: '250,204,21', label: '−55 to −70 dBm', note: 'Good to fair' },
+  { hi: -70, lo: -85, color: '251,146,60', label: '−70 to −85 dBm', note: 'Weak' },
+  { hi: -85, lo: -200, color: '248,113,113', label: 'Weaker than −85 dBm', note: 'Barely usable' }
+] as const
+
+export interface Hover {
+  band: number
+  x: number
+  y: number
+}
+
+const inBand = (rssi: number, b: (typeof BANDS)[number]) => rssi <= b.hi && rssi > b.lo
+
 interface Props {
   networks: Network[]
   selected: string | null
@@ -27,10 +44,10 @@ interface Hit {
 
 const radiusFor = (rssi: number, R: number) => Math.min(1, Math.max(0, (RMAX - rssi) / (RMAX - RMIN))) * R
 
-function draw(cv: HTMLCanvasElement, p: Props, angles: Map<string, number>, pulse: number): Hit[] {
+function draw(cv: HTMLCanvasElement, p: Props, angles: Map<string, number>, pulse: number, hover: Hover | null): { hits: Hit[]; c: number; R: number } {
   const ctx = cv.getContext('2d')
   const W = cv.clientWidth
-  if (!ctx || !W) return []
+  if (!ctx || !W) return { hits: [], c: 0, R: 0 }
   const dpr = window.devicePixelRatio || 1
   if (cv.width !== Math.round(W * dpr)) cv.width = cv.height = Math.round(W * dpr)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -48,13 +65,26 @@ function draw(cv: HTMLCanvasElement, p: Props, angles: Map<string, number>, puls
   ctx.strokeStyle = '#33404d'
   ctx.lineWidth = 1
   ctx.stroke()
+  BANDS.forEach((b, i) => {
+    const inner = radiusFor(b.hi, R)
+    const outer = b.lo < RMIN ? R : radiusFor(b.lo, R)
+    ctx.fillStyle = `rgba(${b.color},${hover?.band === i ? 0.24 : 0.08})`
+    ctx.beginPath()
+    ctx.arc(c, c, outer, 0, Math.PI * 2)
+    if (inner > 0) ctx.arc(c, c, inner, 0, Math.PI * 2, true)
+    ctx.fill()
+  })
   ctx.setLineDash([3, 5])
-  for (const d of RINGS) {
+  RINGS.forEach((d, i) => {
+    const touchesHover = hover && (hover.band === i || hover.band === i + 1)
+    ctx.strokeStyle = `rgba(${BANDS[i + 1]!.color},${touchesHover ? 1 : 0.55})`
+    ctx.lineWidth = touchesHover ? 1.5 : 1
     ctx.beginPath()
     ctx.arc(c, c, radiusFor(d, R), 0, Math.PI * 2)
     ctx.stroke()
-  }
+  })
   ctx.setLineDash([])
+  ctx.lineWidth = 1
   ctx.strokeStyle = '#252e38'
   ctx.beginPath()
   ctx.moveTo(c - R, c)
@@ -115,12 +145,17 @@ function draw(cv: HTMLCanvasElement, p: Props, angles: Map<string, number>, puls
   ]
   const boxes = placeLabels(labels, obstacles, W, W, c, c)
   const dimOthers = p.selected !== null && byId.get(p.selected)?.status !== 'connected'
+  const hovered = hover ? BANDS[hover.band] : undefined
+  const alpha = (n: Network) => {
+    if (hovered) return inBand(n.rssi, hovered) ? 1 : 0.3
+    return dimOthers && n.id !== p.selected && n.status !== 'connected' ? 0.5 : 1
+  }
 
   for (const b of blips) {
     const n = byId.get(b.id)!
     const connected = n.status === 'connected'
     const color = BAND_COLOR[n.band]
-    ctx.globalAlpha = dimOthers && n.id !== p.selected && !connected ? 0.5 : 1
+    ctx.globalAlpha = alpha(n)
     ctx.fillStyle = connected ? '#1e3550' : '#161d25'
     ctx.beginPath()
     ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2)
@@ -162,7 +197,7 @@ function draw(cv: HTMLCanvasElement, p: Props, angles: Map<string, number>, puls
     const n = byId.get(b.id)!
     const box = boxes.get(b.id)!
     const connected = n.status === 'connected'
-    ctx.globalAlpha = dimOthers && n.id !== p.selected && !connected ? 0.5 : 1
+    ctx.globalAlpha = alpha(n)
     ctx.fillStyle = 'rgba(15,19,24,.86)'
     ctx.beginPath()
     ctx.roundRect(box.x, box.y, box.w, box.h, 6)
@@ -177,7 +212,25 @@ function draw(cv: HTMLCanvasElement, p: Props, angles: Map<string, number>, puls
     hits.push({ id: n.id, x: b.x, y: b.y, label: box })
   }
   ctx.globalAlpha = 1
-  return hits
+
+  if (hover && hovered) {
+    const count = p.networks.filter((n) => inBand(n.rssi, hovered)).length
+    const text = `${hovered.label} · ${hovered.note} · ${count} network${count === 1 ? '' : 's'}`
+    ctx.font = '600 12px -apple-system, system-ui, sans-serif'
+    const w = ctx.measureText(text).width + 20
+    const x = Math.min(Math.max(4, hover.x + 14), W - w - 4)
+    const y = Math.min(Math.max(4, hover.y + 14), W - 30)
+    ctx.fillStyle = 'rgba(15,19,24,.94)'
+    ctx.strokeStyle = `rgb(${hovered.color})`
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, 26, 6)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = `rgb(${hovered.color})`
+    ctx.textAlign = 'left'
+    ctx.fillText(text, x + 10, y + 17)
+  }
+  return { hits, c, R }
 }
 
 export function RadarCanvas(props: Props) {
@@ -186,18 +239,23 @@ export function RadarCanvas(props: Props) {
   const hits = useRef<Hit[]>([])
   const latest = useRef(props)
   const pulse = useRef(-1)
+  const hover = useRef<Hover | null>(null)
+  const geo = useRef({ c: 0, R: 0 })
+  const render = (cv: HTMLCanvasElement) => {
+    const out = draw(cv, latest.current, angles.current, pulse.current, hover.current)
+    hits.current = out.hits
+    geo.current = { c: out.c, R: out.R }
+  }
 
   useEffect(() => {
     latest.current = props
-    if (ref.current) hits.current = draw(ref.current, props, angles.current, pulse.current)
+    if (ref.current) render(ref.current)
   })
 
   useEffect(() => {
     const cv = ref.current
     if (!cv) return
-    const ro = new ResizeObserver(() => {
-      hits.current = draw(cv, latest.current, angles.current, pulse.current)
-    })
+    const ro = new ResizeObserver(() => render(cv))
     ro.observe(cv)
     return () => ro.disconnect()
   }, [])
@@ -210,7 +268,7 @@ export function RadarCanvas(props: Props) {
     let frame = 0
     const step = (t: number) => {
       pulse.current = Math.min(1, (t - start) / 1200)
-      hits.current = draw(cv, latest.current, angles.current, pulse.current)
+      render(cv)
       if (pulse.current < 1) frame = requestAnimationFrame(step)
       else pulse.current = -1
     }
@@ -238,5 +296,22 @@ export function RadarCanvas(props: Props) {
     if (best) props.onSelect(best.id)
   }
 
-  return <canvas ref={ref} className="radar" onClick={onClick} role="img" aria-label="Radar: closer to the centre means a stronger signal" />
+  const onMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const { c, R } = geo.current
+    const d = Math.hypot(x - c, y - c)
+    const band = d > R ? -1 : BANDS.findIndex((b) => d < (b.lo < RMIN ? R + 1 : radiusFor(b.lo, R)))
+    hover.current = band >= 0 ? { band, x, y } : null
+    const overBlip = hits.current.some((h) => Math.hypot(h.x - x, h.y - y) < 22)
+    e.currentTarget.style.cursor = overBlip ? 'pointer' : 'default'
+    render(e.currentTarget)
+  }
+  const onLeave = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    hover.current = null
+    render(e.currentTarget)
+  }
+
+  return <canvas ref={ref} className="radar" onClick={onClick} onMouseMove={onMove} onMouseLeave={onLeave} role="img" aria-label="Radar: closer to the centre means a stronger signal" />
 }

@@ -22,7 +22,7 @@ export interface SystemApi {
   fetchPublicIp(): Promise<string | null>
 }
 
-export const DEFAULT_SETTINGS: Settings = { publicIp: false, pingHost: '1.1.1.1', notifications: true, pathLossExponent: 3 }
+export const DEFAULT_SETTINGS: Settings = { publicIp: true, pingHost: '1.1.1.1', notifications: true, pathLossExponent: 3 }
 
 const DAY = 86_400_000
 const KEEP_MS = 7 * DAY
@@ -211,7 +211,7 @@ export class Engine extends EventEmitter {
   private async onReady(): Promise<void> {
     await this.pollAuth()
     if (this.state.location === 'notDetermined') await this.requestLocation()
-    await Promise.all([this.pollKnown(), this.pollConnection(), this.pollNetInfo()])
+    await Promise.all([this.pollKnown(), this.pollConnection(), this.pollNetInfo(), this.pollPublicIp()])
     await this.guard('scan', () => this.scan())
   }
 

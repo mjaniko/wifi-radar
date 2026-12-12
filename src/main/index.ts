@@ -118,6 +118,8 @@ void app.whenReady().then(() => {
     if (target !== win) loadPage(target, 'menubar')
     const tab = process.env.WIFI_RADAR_SCREENSHOT_TAB
     if (tab) win.webContents.once('did-finish-load', () => void win.webContents.executeJavaScript(`setTimeout(() => document.getElementById(${JSON.stringify('tab-' + tab)})?.click(), 500)`))
+    const js = process.env.WIFI_RADAR_SCREENSHOT_JS
+    if (js) win.webContents.once('did-finish-load', () => setTimeout(() => void win.webContents.executeJavaScript(js), 4000))
     setTimeout(async () => {
       writeFileSync(shot, (await target.webContents.capturePage()).toPNG())
       app.quit()

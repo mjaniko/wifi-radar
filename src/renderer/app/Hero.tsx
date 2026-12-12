@@ -1,6 +1,43 @@
+import { useState } from 'react'
 import type { AppState } from '../../shared/types'
 import { Sparkline, WifiIcon } from '../components/icons'
 import { COLORS, dbm, duration } from '../lib/format'
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      className="copy"
+      aria-label={`Copy ${label}`}
+      title={`Copy ${label}`}
+      onClick={() => {
+        window.wifi.copy(value)
+        setDone(true)
+        setTimeout(() => setDone(false), 1200)
+      }}
+    >
+      {done ? '✓' : '⧉'}
+    </button>
+  )
+}
+
+function AddressRow({ label, value, fallback, onEnable }: { label: string; value: string | null; fallback?: string; onEnable?: () => void }) {
+  return (
+    <div className="addr">
+      <span>{label}</span>
+      {value ? (
+        <>
+          <b className="mono">{value}</b>
+          <CopyButton value={value} label={`${label.toLowerCase()} IP`} />
+        </>
+      ) : onEnable ? (
+        <button className="link" onClick={onEnable}>Show</button>
+      ) : (
+        <b>{fallback ?? '—'}</b>
+      )}
+    </div>
+  )
+}
 
 const pillClass = { Excellent: 'pill', Good: 'pill', Fair: 'pill fair', Weak: 'pill weak' } as const
 
@@ -72,9 +109,18 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
           <small>Noise floor {dbm(c.noise)} dBm</small>
         </div>
         <div>
-          <small>IP address</small>
-          <div className="big">{state.net.ip ?? '—'}</div>
-          <small>Router {state.net.router ?? '—'}</small>
+          <small>IP address (this Mac)</small>
+          <div className="big">
+            {state.net.ip ?? '—'}
+            {state.net.ip && <CopyButton value={state.net.ip} label="this Mac's IP" />}
+          </div>
+          <AddressRow label="Router" value={state.net.router} />
+          <AddressRow
+            label="External"
+            value={state.net.publicIp}
+            fallback={state.settings.publicIp ? 'Looking up…' : undefined}
+            onEnable={state.settings.publicIp ? undefined : () => void window.wifi.setSettings({ publicIp: true })}
+          />
         </div>
       </div>
     </section>
