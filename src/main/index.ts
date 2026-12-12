@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, Notification, session } from 'electron'
+import { app, BrowserWindow, Notification, session, systemPreferences } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { UiCommand } from '../shared/types'
 import { registerIpc } from './ipc'
@@ -30,7 +30,20 @@ function createEngine(): Engine {
   })
 }
 
+const accentKeys = new Map<number, string>()
+
+/** Feeds the macOS accent colour into the --accent token, and keeps it current. */
+async function applyAccent(win: BrowserWindow): Promise<void> {
+  if (win.isDestroyed() || process.platform !== 'darwin') return
+  const hex = systemPreferences.getAccentColor().slice(0, 6)
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return
+  const old = accentKeys.get(win.webContents.id)
+  if (old) await win.webContents.removeInsertedCSS(old)
+  accentKeys.set(win.webContents.id, await win.webContents.insertCSS(`:root{--accent:#${hex}}`))
+}
+
 function loadPage(win: BrowserWindow, page: 'index' | 'menubar'): void {
+  win.webContents.on('did-finish-load', () => void applyAccent(win))
   const devUrl = process.env.ELECTRON_RENDERER_URL
   if (devUrl) void win.loadURL(`${devUrl}/${page}.html`)
   else void win.loadFile(join(__dirname, `../renderer/${page}.html`))
@@ -126,6 +139,7 @@ void app.whenReady().then(() => {
     }, Number(process.env.WIFI_RADAR_SCREENSHOT_DELAY ?? 7000))
   }
 
+  systemPreferences.on('accent-color-changed', () => BrowserWindow.getAllWindows().forEach((w) => void applyAccent(w)))
   app.on('activate', () => showMain())
   app.on('before-quit', () => {
     quitting = true

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { SignalSample } from '../../../shared/types'
-import { COLORS, dbm } from '../../lib/format'
+import { CALL_DBM } from '../../../shared/levels'
+import { dbm } from '../../lib/format'
+import { token, withAlpha } from '../../lib/theme'
 
 const WINDOW_MS = 30 * 60_000
 // Saved history is sampled every 30 s, so only longer gaps mean the Mac was asleep or offline.
@@ -17,14 +19,15 @@ function draw(cv: HTMLCanvasElement, samples: SignalSample[], now: number) {
   cv.width = W * dpr
   cv.height = H * dpr
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const signal = token('signal')
   const L = 40
   const y = (v: number) => 8 + ((HI - Math.max(LO, Math.min(HI, v))) / (HI - LO)) * (H - 30)
   const x = (t: number) => L + ((t - (now - WINDOW_MS)) / WINDOW_MS) * (W - L - 6)
 
   ctx.font = '12px -apple-system, system-ui, sans-serif'
   ctx.lineWidth = 1
-  ctx.strokeStyle = COLORS.line
-  ctx.fillStyle = COLORS.mute
+  ctx.strokeStyle = token('separator')
+  ctx.fillStyle = token('label-2')
   ctx.textAlign = 'right'
   for (const v of [-40, -60, -80]) {
     ctx.beginPath()
@@ -34,10 +37,10 @@ function draw(cv: HTMLCanvasElement, samples: SignalSample[], now: number) {
     ctx.fillText(dbm(v), L - 6, y(v) + 4)
   }
   ctx.setLineDash([4, 4])
-  ctx.strokeStyle = COLORS.hot
+  ctx.strokeStyle = token('fair')
   ctx.beginPath()
-  ctx.moveTo(L, y(-70))
-  ctx.lineTo(W, y(-70))
+  ctx.moveTo(L, y(CALL_DBM))
+  ctx.lineTo(W, y(CALL_DBM))
   ctx.stroke()
   ctx.setLineDash([])
   ctx.textAlign = 'left'
@@ -55,8 +58,8 @@ function draw(cv: HTMLCanvasElement, samples: SignalSample[], now: number) {
   })
   const base = H - 22
   const grad = ctx.createLinearGradient(0, 8, 0, base)
-  grad.addColorStop(0, 'rgba(96,165,250,0.42)')
-  grad.addColorStop(1, 'rgba(96,165,250,0.02)')
+  grad.addColorStop(0, withAlpha(signal, 0.42))
+  grad.addColorStop(1, withAlpha(signal, 0.02))
   for (const run of runs) {
     if (run.length < 2) continue
     ctx.beginPath()
@@ -68,18 +71,18 @@ function draw(cv: HTMLCanvasElement, samples: SignalSample[], now: number) {
     ctx.fill()
     ctx.beginPath()
     run.forEach((s, i) => (i ? ctx.lineTo(x(s.at), y(s.rssi)) : ctx.moveTo(x(s.at), y(s.rssi))))
-    ctx.strokeStyle = '#60a5fa'
+    ctx.strokeStyle = signal
     ctx.lineWidth = 1.8
     ctx.lineJoin = 'round'
     ctx.stroke()
   }
   const last = pts[pts.length - 1]
   if (last) {
-    ctx.fillStyle = 'rgba(96,165,250,0.25)'
+    ctx.fillStyle = withAlpha(signal, 0.25)
     ctx.beginPath()
     ctx.arc(x(last.at), y(last.rssi), 6, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = '#60a5fa'
+    ctx.fillStyle = signal
     ctx.beginPath()
     ctx.arc(x(last.at), y(last.rssi), 3, 0, Math.PI * 2)
     ctx.fill()

@@ -1,0 +1,75 @@
+/* Design tokens. Status and band colours come from the Okabe–Ito palette, which stays distinct with colour blindness. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, darkest to most raised */
+  --surface-0: #17181b;
+  --surface-1: #1f2024;
+  --surface-2: #28292e;
+  --surface-3: #323439;
+  --separator: #34363c;
+
+  /* Text */
+  --label: #f2f2f5;
+  --label-2: #a3a6ae;
+  --label-3: #71747c;
+
+  /* Interaction: overwritten with the user's macOS accent colour at launch */
+  --accent: #0a84ff;
+  --on-accent: #ffffff;
+
+  /* Signal strength uses one hue in graded strengths */
+  --signal: #64d2ff;
+
+  /* Status, always paired with an icon and a word */
+  --good: #34c39a;
+  --fair: #f0a830;
+  --poor: #ee6a43;
+
+  /* Wi-Fi bands */
+  --band-24: #f0e442;
+  --band-5: #56b4e9;
+  --band-6: #cc79a7;
+
+  /* Traffic */
+  --download: #7c8cff;
+  --upload: #d98fd0;
+
+  /* Type */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-body: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-display: 26px;
+
+  /* Shape and spacing */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+
+  /* Tinted fills derived from the above */
+  --good-fill: color-mix(in srgb, var(--good) 16%, transparent);
+  --fair-fill: color-mix(in srgb, var(--fair) 18%, transparent);
+  --poor-fill: color-mix(in srgb, var(--poor) 18%, transparent);
+  --accent-fill: color-mix(in srgb, var(--accent) 16%, transparent);
+  --signal-fill: color-mix(in srgb, var(--signal) 16%, transparent);
+}
+
+/* macOS Increase Contrast */
+@media (prefers-contrast: more) {
+  :root {
+    --separator: #6b6e76;
+    --label-2: #d2d4da;
+    --label-3: #a3a6ae;
+    --surface-1: #1b1c20;
+  }
+}

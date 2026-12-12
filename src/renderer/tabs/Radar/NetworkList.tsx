@@ -1,5 +1,7 @@
+import { bandFor, QUALITY_STATUS } from '../../../shared/levels'
+import { quality } from '../../../shared/signal'
 import type { Network } from '../../../shared/types'
-import { SignalBars, WifiIcon } from '../../components/icons'
+import { SignalBars, StatusIcon, WifiIcon } from '../../components/icons'
 import { BAND_COLOR, COLORS, dbm, networkName } from '../../lib/format'
 
 interface Props {
@@ -14,8 +16,8 @@ function Details({ n, namesVisible }: { n: Network; namesVisible: boolean }) {
   return (
     <dl className="dl" onClick={(e) => e.stopPropagation()}>
       <dt>Quality</dt>
-      <dd style={{ color: n.rssi > -65 ? COLORS.ok : undefined }}>
-        {dbm(n.rssi)} dBm · SNR {n.rssi - n.noise} dB
+      <dd>
+        <StatusIcon status={QUALITY_STATUS[quality(n.rssi)]} /> {bandFor(n.rssi).capability} · {dbm(n.rssi)} dBm · SNR {n.rssi - n.noise} dB
       </dd>
       <dt>Channel</dt>
       <dd>
@@ -23,7 +25,7 @@ function Details({ n, namesVisible }: { n: Network; namesVisible: boolean }) {
         {n.width ? `, ${n.width} MHz wide` : ''}
       </dd>
       <dt>Security</dt>
-      <dd style={{ color: unsafe ? COLORS.hot : undefined }}>
+      <dd style={{ color: unsafe ? COLORS.poor : undefined }}>
         {n.security.label}
         {unsafe ? ' — others nearby can read this traffic' : n.security.mixed ? ' (mixed mode)' : ''}
       </dd>
@@ -59,7 +61,7 @@ export function NetworkList({ networks, selected, onSelect, namesVisible }: Prop
             }}
           >
             <div className="row">
-              <span className={`bi${n.ssid ? '' : ' hidden'}`} style={{ borderColor: connected ? COLORS.ok : color, background: connected ? '#1e3550' : undefined }}>
+              <span className={`bi${n.ssid ? '' : ' hidden'}`} style={{ borderColor: connected ? COLORS.accent : color, background: connected ? 'var(--accent-fill)' : undefined }}>
                 <WifiIcon color={color} />
               </span>
               <span className="nm">
@@ -72,7 +74,7 @@ export function NetworkList({ networks, selected, onSelect, namesVisible }: Prop
                 </small>
               </span>
               <span>
-                <div className="db" style={{ color: n.rssi > -60 ? COLORS.ok : n.rssi > -72 ? COLORS.ink : COLORS.mute }}>
+                <div className="db" style={{ color: COLORS[QUALITY_STATUS[quality(n.rssi)]] }}>
                   {dbm(n.rssi)} dBm
                 </div>
                 <SignalBars rssi={n.rssi} color={color} />

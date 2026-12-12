@@ -1,7 +1,8 @@
+import { CALL_DBM } from '../../shared/levels'
 import type { AppEvent, Connection, Network } from '../../shared/types'
 
 const NEW_AFTER_MS = 10 * 60_000
-const DIP_DBM = -70
+const DIP_DBM = CALL_DBM
 const DIP_MIN_MS = 10_000
 
 const label = (n: Pick<Network, 'ssid' | 'band' | 'channel'>) => n.ssid ?? `a hidden network on ${n.band} GHz channel ${n.channel}`

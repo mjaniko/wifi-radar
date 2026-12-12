@@ -2,9 +2,11 @@ import { useMemo } from 'react'
 import { BLOCKS_5, blockOf, crowding, plan24, plan5, type BandPlan, type ChannelUser, type Crowding } from '../../../shared/channels'
 import type { AppState } from '../../../shared/types'
 import { Hint } from '../../components/Hint'
+import { StatusIcon } from '../../components/icons'
 import { dbm, networkName } from '../../lib/format'
 
 const LEVEL_CLASS: Record<Crowding, string> = { Clear: 'ok', Busy: 'mid', Crowded: 'bad' }
+const LEVEL_STATUS = { Clear: 'good', Busy: 'fair', Crowded: 'poor' } as const
 const LEVEL_TEXT: Record<Crowding, string> = {
   Clear: 'Few or no neighbours overlap your channel.',
   Busy: 'Some neighbours overlap your channel; speed can dip when they are busy.',
@@ -36,7 +38,13 @@ function BandCard(props: {
         <h3>
           {props.title} <Hint text={props.tip} />
         </h3>
-        {level ? <span className={`level ${LEVEL_CLASS[level]}`}>{level}</span> : <span className="level off">Not used by your network</span>}
+        {level ? (
+          <span className={`level ${LEVEL_CLASS[level]}`}>
+            <StatusIcon status={LEVEL_STATUS[level]} /> {level}
+          </span>
+        ) : (
+          <span className="level off">Not used by your network</span>
+        )}
       </header>
 
       <div className="facts">

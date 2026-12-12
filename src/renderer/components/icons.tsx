@@ -2,13 +2,14 @@ import type { ReactNode } from 'react'
 import { signalLevel } from '../../shared/signal'
 
 export function WifiIcon({ color, size = 16, lit = 3 }: { color: string; size?: number; lit?: number }) {
-  const dim = '#3a4350'
+  // Colours go through style so CSS variables work; SVG presentation attributes can't read them.
+  const dim = 'var(--surface-3)'
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={2.4} strokeLinecap="round" aria-hidden>
-      <path d="M2 8.5a15 15 0 0 1 20 0" stroke={lit >= 3 ? color : dim} />
-      <path d="M5 12a10 10 0 0 1 14 0" stroke={lit >= 2 ? color : dim} />
-      <path d="M8.5 15.5a5 5 0 0 1 7 0" stroke={lit >= 1 ? color : dim} />
-      <circle cx="12" cy="19" r="1.4" fill={color} />
+      <path d="M2 8.5a15 15 0 0 1 20 0" style={{ stroke: lit >= 3 ? color : dim }} />
+      <path d="M5 12a10 10 0 0 1 14 0" style={{ stroke: lit >= 2 ? color : dim }} />
+      <path d="M8.5 15.5a5 5 0 0 1 7 0" style={{ stroke: lit >= 1 ? color : dim }} />
+      <circle cx="12" cy="19" r="1.4" style={{ fill: color }} />
     </svg>
   )
 }
@@ -54,3 +55,14 @@ export const TabIcons = {
   survey: tabIcon(<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />)
 }
 
+
+const STATUS_PATH = { good: 'M5 12.5l4.5 4.5L19 7.5', fair: 'M12 6v8M12 18v.01', poor: 'M7 7l10 10M17 7L7 17' } as const
+
+/** Shape plus colour, so status never depends on colour alone. */
+export function StatusIcon({ status, size = 12 }: { status: 'good' | 'fair' | 'poor'; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="status-icon">
+      <path d={STATUS_PATH[status]} style={{ stroke: `var(--${status})` }} />
+    </svg>
+  )
+}

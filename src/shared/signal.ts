@@ -1,3 +1,4 @@
+import { BROWSE_DBM, CALL_DBM, EXCELLENT_DBM } from './levels'
 import type { Band, Quality } from './types'
 
 /** Typical RSSI one metre from an access point; higher bands lose more over the same distance. */
@@ -10,16 +11,16 @@ export function estimateDistance(rssi: number, band: Band, exponent = 3): number
 }
 
 export function quality(rssi: number): Quality {
-  if (rssi > -55) return 'Excellent'
-  if (rssi > -65) return 'Good'
-  if (rssi > -75) return 'Fair'
+  if (rssi > EXCELLENT_DBM) return 'Excellent'
+  if (rssi > CALL_DBM) return 'Good'
+  if (rssi > BROWSE_DBM) return 'Fair'
   return 'Weak'
 }
 
 export function signalLevel(rssi: number): 1 | 2 | 3 | 4 {
-  if (rssi > -55) return 4
-  if (rssi > -65) return 3
-  if (rssi > -75) return 2
+  if (rssi > EXCELLENT_DBM) return 4
+  if (rssi > CALL_DBM) return 3
+  if (rssi > BROWSE_DBM) return 2
   return 1
 }
 

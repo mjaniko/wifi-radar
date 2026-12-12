@@ -40,7 +40,7 @@ export function MenubarApp() {
     <div className="pop">
       <div className="hh">
         <span className="ico" style={{ display: 'grid', placeItems: 'center' }}>
-          <WifiIcon color={c ? COLORS.ok : COLORS.mute} size={20} lit={c ? 3 : 0} />
+          <WifiIcon color={c ? COLORS.accent : COLORS.label2} size={20} lit={c ? 3 : 0} />
         </span>
         <div>
           <h2>{name}</h2>

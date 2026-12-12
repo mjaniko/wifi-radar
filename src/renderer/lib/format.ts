@@ -1,7 +1,18 @@
 import type { Band, Network } from '../../shared/types'
 
-export const BAND_COLOR: Record<Band, string> = { '2.4': '#f5a524', '5': '#60a5fa', '6': '#a78bfa' }
-export const COLORS = { ok: '#4ade80', hot: '#f87171', ink: '#e8edf2', mute: '#8d99a7', line: '#2a333e', card: '#1b222b' }
+/** CSS colours for DOM and SVG styles; canvas code resolves the token names through theme.token(). */
+export const BAND_TOKEN: Record<Band, string> = { '2.4': 'band-24', '5': 'band-5', '6': 'band-6' }
+export const BAND_COLOR: Record<Band, string> = { '2.4': 'var(--band-24)', '5': 'var(--band-5)', '6': 'var(--band-6)' }
+export const COLORS = {
+  good: 'var(--good)',
+  fair: 'var(--fair)',
+  poor: 'var(--poor)',
+  accent: 'var(--accent)',
+  signal: 'var(--signal)',
+  label: 'var(--label)',
+  label2: 'var(--label-2)',
+  label3: 'var(--label-3)'
+}
 
 export const dbm = (v: number) => (v < 0 ? `−${Math.abs(v)}` : String(v))
 

@@ -62,17 +62,18 @@ export function RadarTab({ state }: { state: AppState }) {
           )}
         </div>
         <div className="legend">
-          <span><i style={{ borderColor: '#4ade80', background: '#60a5fa' }} />Connected</span>
-          <span><i style={{ borderColor: '#60a5fa' }} />Saved</span>
-          <span><i style={{ borderColor: '#4b5563' }} />New</span>
+          <span><i style={{ borderColor: 'var(--accent)', background: 'var(--accent-fill)' }} />Connected</span>
+          <span><i style={{ borderColor: 'var(--label)' }} />Saved</span>
+          <span><i style={{ borderColor: 'var(--label-3)' }} />New</span>
           <span><i style={{ borderStyle: 'dashed' }} />Hidden name</span>
-          <span><i style={{ borderColor: '#f87171' }} />Unsecured</span>
+          <span><i style={{ borderColor: 'var(--poor)', background: 'var(--poor)' }} />Unsecured</span>
+          <span style={{ color: 'var(--band-24)' }}>2.4 GHz</span>
+          <span style={{ color: 'var(--band-5)' }}>5 GHz</span>
+          <span style={{ color: 'var(--band-6)' }}>6 GHz</span>
         </div>
         <div className="legend">
-          <span style={{ color: '#f5a524' }}>2.4 GHz</span>
-          <span style={{ color: '#60a5fa' }}>5 GHz</span>
-          <span style={{ color: '#a78bfa' }}>6 GHz</span>
-          <span>Lit arcs = signal strength · direction isn't measured</span>
+          <span>Rings: −50 excellent · −67 video calls OK · −75 browsing OK · −85 unreliable</span>
+          <span>Direction isn't measured</span>
         </div>
       </div>
       <div className="rcol">

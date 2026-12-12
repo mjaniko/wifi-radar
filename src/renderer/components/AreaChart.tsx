@@ -43,18 +43,18 @@ export function AreaChart({ values, color, height, min, max, width: fixedWidth, 
       <>
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.45" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+            <stop offset="0%" style={{ stopColor: color, stopOpacity: 0.45 }} />
+            <stop offset="100%" style={{ stopColor: color, stopOpacity: 0.02 }} />
           </linearGradient>
         </defs>
         <path d={area} fill={`url(#${gid})`} />
-        <path d={line} fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={line} fill="none" style={{ stroke: color }} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
         {marker === 'diamond' ? (
-          <rect x={ex - 4} y={ey - 4} width={8} height={8} fill={color} transform={`rotate(45 ${ex} ${ey})`} />
+          <rect x={ex - 4} y={ey - 4} width={8} height={8} style={{ fill: color }} transform={`rotate(45 ${ex} ${ey})`} />
         ) : (
           <>
-            <circle cx={ex} cy={ey} r={6} fill={color} opacity={0.25} />
-            <circle cx={ex} cy={ey} r={3} fill={color} />
+            <circle cx={ex} cy={ey} r={6} style={{ fill: color }} opacity={0.25} />
+            <circle cx={ex} cy={ey} r={3} style={{ fill: color }} />
           </>
         )}
       </>

@@ -37,7 +37,7 @@ export function MonitoringTab({ state, now }: { state: AppState; now: number }) 
             <span>{bytes(state.throughput.sessionRx)}</span>
             <span>{rate(state.throughput.rxBps)}</span>
           </div>
-          <AreaChart values={state.throughput.history.map((s) => s.rx)} min={0} color="#7c8cff" height={80} marker="diamond" label="Download speed over the last two minutes" />
+          <AreaChart values={state.throughput.history.map((s) => s.rx)} min={0} color="var(--download)" height={80} marker="diamond" label="Download speed over the last two minutes" />
         </div>
         <div className="tcard up">
           <h4>Upload</h4>
@@ -45,13 +45,13 @@ export function MonitoringTab({ state, now }: { state: AppState; now: number }) 
             <span>{bytes(state.throughput.sessionTx)}</span>
             <span>{rate(state.throughput.txBps)}</span>
           </div>
-          <AreaChart values={state.throughput.history.map((s) => s.tx)} min={0} color="#f87171" height={80} marker="diamond" label="Upload speed over the last two minutes" />
+          <AreaChart values={state.throughput.history.map((s) => s.tx)} min={0} color="var(--upload)" height={80} marker="diamond" label="Upload speed over the last two minutes" />
         </div>
       </div>
       <p className="note" style={{ marginTop: -4 }}>Totals since Wi-Fi Radar started · charts show the last 2 minutes.</p>
       <div className="ph">
         <h3>Signal, last 30 minutes</h3>
-        <span>{name} · dashed line is −70 dBm, where calls start to suffer</span>
+        <span>{name} · dashed line is −67 dBm, where video calls start to suffer</span>
       </div>
       <SignalChart samples={state.signal} now={now} />
       <div className="ph" style={{ marginTop: 20 }}>

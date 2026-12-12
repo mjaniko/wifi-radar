@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import type { AppState, SurveySpot } from '../../../shared/types'
+import { BROWSE_DBM, CALL_DBM, type Status } from '../../../shared/levels'
+import { StatusIcon } from '../../components/icons'
 import { COLORS, dbm } from '../../lib/format'
 
-const color = (rssi: number) => (rssi > -60 ? COLORS.ok : rssi > -72 ? '#f5a524' : COLORS.hot)
-const verdict = (rssi: number) => (rssi > -60 ? 'Good for calls' : rssi > -72 ? 'Usable' : 'Dead zone')
+const status = (rssi: number): Status => (rssi > CALL_DBM ? 'good' : rssi > BROWSE_DBM ? 'fair' : 'poor')
+const color = (rssi: number) => COLORS[status(rssi)]
+const verdict = (rssi: number) => (rssi > CALL_DBM ? 'Good for calls' : rssi > BROWSE_DBM ? 'Browsing only' : 'Dead zone')
 
 function toCsv(spots: SurveySpot[]): string {
   const q = (v: string) => `"${v.replace(/"/g, '""')}"`
@@ -60,7 +63,7 @@ export function SurveyTab({ state }: { state: AppState }) {
                 <span><i style={{ width: `${Math.max(4, Math.min(100, ((s.rssi + 95) / 60) * 100))}%`, background: color(s.rssi) }} /></span>
                 <span>{dbm(s.rssi)} dBm</span>
                 <span>
-                  {verdict(s.rssi)}
+                  <StatusIcon status={status(s.rssi)} /> {verdict(s.rssi)}
                   <small>{s.txRate} Mbps{s.pingMs !== null ? ` · ${Math.round(s.pingMs)} ms` : ''}</small>
                 </span>
                 <button className="x" aria-label={`Delete ${s.name}`} onClick={() => void window.wifi.deleteSpot(s.id)}>✕</button>

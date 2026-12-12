@@ -72,7 +72,7 @@ export function App() {
       </header>
       <div className="top">
         <LocationBanner status={state.source === 'mock' ? 'authorized' : state.location} />
-        <Hero state={state} now={now} />
+        <Hero state={state} now={now} compact={tab !== 'radar'} />
         <div className="tabs" role="tablist" onKeyDown={onTabKey}>
           {TABS.map((t) => (
             <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)}>
