@@ -16,6 +16,7 @@ import { NetworkTracker } from './tracker'
 export interface SystemApi extends DeviceSystem {
   readNetmask(iface: string): string | null
   readMac(iface: string): string | null
+  joinNetwork(iface: string, ssid: string, password: string | null): Promise<string | null>
   readCounters(iface: string): Promise<Counters | null>
   readRoute(): Promise<{ gateway: string | null; iface: string | null }>
   readDns(): Promise<string[]>
@@ -127,6 +128,7 @@ export class Engine extends EventEmitter {
       survey: this.stores.survey.readArray<SurveySpot>(),
       settings: sanitizeSettings(DEFAULT_SETTINGS, this.stores.settings.read(DEFAULT_SETTINGS)),
       devices: [],
+      join: { ssid: null, running: false, error: null },
       deviceScan: { running: false, lastAt: null, error: null, stats: null },
       error: null
     }
@@ -209,6 +211,36 @@ export class Engine extends EventEmitter {
 
   scanDevices(): Promise<void> {
     return this.guard('devices', () => this.sweepDevices())
+  }
+
+  /** Joins a network, then waits until the connection really reports it before calling it done. */
+  async connect(ssid: string, password: string | null): Promise<void> {
+    if (this.state.join.running) return
+    const name = ssid.trim()
+    const fail = (error: string) => {
+      this.state.join = { ssid: name, running: false, error }
+      this.queueEmit()
+    }
+    if (!name || Buffer.byteLength(name) > 32) return fail('That network name isn’t valid')
+    if (password !== null && (password.length < 8 || password.length > 63)) return fail('Wi-Fi passwords are 8 to 63 characters')
+    this.state.join = { ssid: name, running: true, error: null }
+    this.queueEmit()
+    const error = await this.sys.joinNetwork(this.state.net.interface, name, password)
+    if (error) return fail(error)
+    const deadline = this.now() + 20_000
+    while (this.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1000))
+      await this.guard('conn', () => this.pollConnection())
+      // Without Location access names are hidden, so a changed connection is the best evidence available.
+      if (this.state.connection?.ssid === name || (this.state.location !== 'authorized' && this.state.connection)) {
+        this.state.join = { ssid: name, running: false, error: null }
+        void this.guard('scan', () => this.scan())
+        void this.guard('net', () => this.pollNetInfo())
+        this.queueEmit()
+        return
+      }
+    }
+    fail(`macOS didn’t switch to ${name}`)
   }
 
   renameDevice(mac: string, nickname: string): void {

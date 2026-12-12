@@ -246,3 +246,12 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.15; }
 .uses li.no b { color: var(--label-2); }
 .level { display: inline-flex; align-items: center; gap: 5px; }
 .pill .status-icon { margin-right: -2px; }
+
+.join { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin: var(--s-3) 0 2px 46px; }
+.join .pw { display: inline-flex; align-items: center; gap: var(--s-2); flex: 1 1 220px; max-width: 320px; }
+.join input { flex: 1; min-height: 30px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--separator); background: var(--surface-0); color: var(--label); font: inherit; }
+.join input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.join-note { flex-basis: 100%; color: var(--label-2); font-size: var(--fs-sm); }
+.join-note.warn { color: var(--poor); }
+.join .err { flex-basis: 100%; }
+@media (max-width: 500px) { .join { margin-left: 0; } }

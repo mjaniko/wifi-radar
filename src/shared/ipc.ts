@@ -9,6 +9,8 @@ export const IPC = {
   scanDevices: 'wifi:scan-devices',
   renameDevice: 'wifi:rename-device',
   forgetDevice: 'wifi:forget-device',
+  connect: 'wifi:connect',
+  openWifiSettings: 'wifi:open-wifi-settings',
   setSettings: 'wifi:set-settings',
   copy: 'wifi:copy',
   openMain: 'wifi:open-main',

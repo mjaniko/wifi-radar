@@ -21,6 +21,8 @@ const jitter = (v: number, by: number) => Math.round(v + (Math.random() * 2 - 1)
 export class MockSource extends EventEmitter implements WifiSource {
   readonly kind = 'mock'
   private rssi = -44
+  /** Network the mock is "connected" to; joinNetwork in mockSystem changes it. */
+  joined = 'Home-5G'
 
   start(): void {
     setTimeout(() => this.emit('event', 'ready', { location: 'authorized' }), 0)
@@ -35,9 +37,12 @@ export class MockSource extends EventEmitter implements WifiSource {
         return SAMPLE.map((n) => ({ ...n, rssi: jitter(n.rssi, 3) })) as T
       case 'current': {
         this.rssi = Math.max(-52, Math.min(-40, jitter(this.rssi, 1)))
+        const n = SAMPLE.find((x) => x.ssid === this.joined) ?? SAMPLE[0]!
+        const offset = n.rssi - SAMPLE[0]!.rssi
         const conn: RawConnection = {
-          interface: 'en0', powerOn: true, ssid: 'Home-5G', bssid: 'a4:2b:b0:11:3c:01', rssi: this.rssi, noise: -92,
-          txRate: Math.random() < 0.8 ? 1201 : 1081, phyMode: '11ax', channel: 36, band: '5', width: 80, security: 'wpa3Personal', txPower: 20
+          interface: 'en0', powerOn: true, ssid: n.ssid, bssid: n.bssid, rssi: this.rssi + offset, noise: n.noise,
+          txRate: n.band === '2.4' ? 144 : Math.random() < 0.8 ? 1201 : 1081, phyMode: '11ax', channel: n.channel, band: n.band, width: n.width,
+          security: n.security[0] ?? null, txPower: 20
         }
         return conn as T
       }
@@ -52,7 +57,7 @@ export class MockSource extends EventEmitter implements WifiSource {
   }
 }
 
-export function mockSystem(): SystemApi {
+export function mockSystem(source?: MockSource): SystemApi {
   let rx = 0
   let tx = 0
   return {
@@ -68,6 +73,14 @@ export function mockSystem(): SystemApi {
     fetchPublicIp: async () => '203.0.113.42',
     readNetmask: () => '255.255.255.0',
     readMac: () => 'c2:82:a1:9a:22:9e',
+    joinNetwork: async (_iface, ssid, password) => {
+      await new Promise((r) => setTimeout(r, 1500))
+      const target = SAMPLE.find((n) => n.ssid === ssid)
+      if (!target) return 'Network not found; it may be out of range'
+      if (password === 'wrongpassword') return 'Wrong password, or the network refused the connection'
+      if (source) source.joined = ssid
+      return null
+    },
     readArp: async () =>
       [
         ['192.168.1.1', 'a4:2b:b0:11:3c:ff'],

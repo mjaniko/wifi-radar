@@ -113,7 +113,7 @@ export function RadarTab({ state }: { state: AppState }) {
             ))}
           </ul>
         ) : (
-          <NetworkList networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} />
+          <NetworkList networks={shown} selected={selected} onSelect={select} namesVisible={namesVisible} join={state.join} />
         )}
       </div>
     </div>

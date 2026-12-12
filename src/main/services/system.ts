@@ -3,7 +3,7 @@ import { promises as dns } from 'node:dns'
 import { networkInterfaces } from 'node:os'
 import { promisify } from 'node:util'
 import type { SpeedResult } from '../../shared/types'
-import { parseNetstat, parseNetworkQuality, parsePing, parseRoute, parseScutilDns, type Counters } from './parse'
+import { parseJoinOutput, parseNetstat, parseNetworkQuality, parsePing, parseRoute, parseScutilDns, type Counters } from './parse'
 
 const run = promisify(execFile)
 
@@ -86,4 +86,15 @@ export async function lookupHostname(ip: string): Promise<string | null> {
 export function readMac(iface: string): string | null {
   const mac = networkInterfaces()[iface]?.find((a) => a.family === 'IPv4' && !a.internal)?.mac
   return mac && mac !== '00:00:00:00:00:00' ? mac.toLowerCase() : null
+}
+
+/** Joins through networksetup, which uses the password macOS already saved when none is given. */
+export async function joinNetwork(iface: string, ssid: string, password: string | null): Promise<string | null> {
+  const args = ['-setairportnetwork', iface, ssid, ...(password ? [password] : [])]
+  try {
+    const { stdout, stderr } = await run('networksetup', args, { timeout: 30_000 })
+    return parseJoinOutput(stdout + stderr)
+  } catch (err) {
+    return (err as Error).message.includes('timed out') ? 'Timed out while joining' : 'macOS could not join the network'
+  }
 }

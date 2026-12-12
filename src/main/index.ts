@@ -23,9 +23,10 @@ function helperPath(): string {
 function createEngine(): Engine {
   const bin = helperPath()
   const mock = process.env.WIFI_RADAR_MOCK === '1' || process.platform !== 'darwin' || !existsSync(bin)
+  const source = mock ? new MockSource() : new HelperClient(bin)
   return new Engine({
-    source: mock ? new MockSource() : new HelperClient(bin),
-    system: mock ? mockSystem() : system,
+    source,
+    system: source instanceof MockSource ? mockSystem(source) : system,
     dataDir: join(app.getPath('userData'), mock ? 'history-sample' : 'history')
   })
 }

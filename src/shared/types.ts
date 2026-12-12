@@ -186,6 +186,12 @@ export interface DeviceScanState {
   stats: SweepStats | null
 }
 
+export interface JoinState {
+  ssid: string | null
+  running: boolean
+  error: string | null
+}
+
 export interface AppState {
   source: 'helper' | 'mock'
   location: LocationAuth
@@ -201,6 +207,7 @@ export interface AppState {
   events: AppEvent[]
   survey: SurveySpot[]
   devices: Device[]
+  join: JoinState
   deviceScan: DeviceScanState
   settings: Settings
   error: string | null
@@ -219,6 +226,8 @@ export interface WifiApi {
   scanDevices(): Promise<void>
   renameDevice(mac: string, nickname: string): Promise<void>
   forgetDevice(mac: string): Promise<void>
+  connect(ssid: string, password?: string): Promise<void>
+  openWifiSettings(): void
   setSettings(patch: Partial<Settings>): Promise<void>
   copy(text: string): void
   openMain(): void

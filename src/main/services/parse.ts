@@ -69,3 +69,13 @@ export function parseHelperLine(line: string): HelperMessage | null {
   if (msg.ok === true) return { kind: 'reply', id: msg.id, ok: true, data: msg.data }
   return { kind: 'reply', id: msg.id, ok: false, error: String(msg.error ?? 'helper error') }
 }
+
+/** networksetup exits 0 even on failure, so the outcome is in its text; null means it joined. */
+export function parseJoinOutput(text: string): string | null {
+  const t = text.trim()
+  if (!t) return null
+  if (/could not find network/i.test(t)) return 'Network not found; it may be out of range'
+  if (/-3905|-3906|password|auth/i.test(t)) return 'Wrong password, or the network refused the connection'
+  if (/failed|error/i.test(t)) return 'macOS could not join the network'
+  return null
+}
