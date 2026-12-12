@@ -67,6 +67,7 @@ export function mockSystem(): SystemApi {
     },
     fetchPublicIp: async () => '203.0.113.42',
     readNetmask: () => '255.255.255.0',
+    readMac: () => 'c2:82:a1:9a:22:9e',
     readArp: async () =>
       [
         ['192.168.1.1', 'a4:2b:b0:11:3c:ff'],

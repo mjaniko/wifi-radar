@@ -84,6 +84,11 @@ export interface NetInfo {
 export interface Throughput {
   rxBps: number
   txBps: number
+  /** Bytes moved since the app started. */
+  sessionRx: number
+  sessionTx: number
+  /** One sample per second for the last two minutes, oldest first. */
+  history: { at: number; rx: number; tx: number }[]
 }
 
 export interface PingStats {

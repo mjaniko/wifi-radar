@@ -15,6 +15,7 @@ import { NetworkTracker } from './tracker'
 
 export interface SystemApi extends DeviceSystem {
   readNetmask(iface: string): string | null
+  readMac(iface: string): string | null
   readCounters(iface: string): Promise<Counters | null>
   readRoute(): Promise<{ gateway: string | null; iface: string | null }>
   readDns(): Promise<string[]>
@@ -117,7 +118,7 @@ export class Engine extends EventEmitter {
       networks: [],
       connection: null,
       net: { interface: 'en0', ip: null, router: null, dns: [], publicIp: null },
-      throughput: { rxBps: 0, txBps: 0 },
+      throughput: { rxBps: 0, txBps: 0, sessionRx: 0, sessionTx: 0, history: [] },
       ping: { routerMs: null, internetMs: null },
       lastScanAt: null,
       speed: { last: speedHistory[0] ?? null, history: speedHistory.slice(0, 20), running: false, startedAt: null, phase: null, error: null },
@@ -303,6 +304,7 @@ export class Engine extends EventEmitter {
         ip: this.state.net.ip ?? this.sys.readIPv4(iface),
         netmask: this.sys.readNetmask(iface),
         router: this.state.net.router,
+        ownMac: this.sys.readMac(iface),
         bssids: new Set(this.state.networks.flatMap((n) => (n.bssid ? [n.bssid.toLowerCase()] : [])))
       })
       this.addEvents(events)
@@ -322,9 +324,18 @@ export class Engine extends EventEmitter {
     this.counters = { c, at: now }
     if (!prev || now <= prev.at) return
     const secs = (now - prev.at) / 1000
+    // Counters reset when the interface restarts; treat a drop as zero traffic, not negative.
+    const dRx = Math.max(0, c.rx - prev.c.rx)
+    const dTx = Math.max(0, c.tx - prev.c.tx)
+    const t = this.state.throughput
+    const rxBps = Math.round(dRx / secs)
+    const txBps = Math.round(dTx / secs)
     this.state.throughput = {
-      rxBps: Math.max(0, Math.round((c.rx - prev.c.rx) / secs)),
-      txBps: Math.max(0, Math.round((c.tx - prev.c.tx) / secs))
+      rxBps,
+      txBps,
+      sessionRx: t.sessionRx + dRx,
+      sessionTx: t.sessionTx + dTx,
+      history: [...t.history, { at: now, rx: rxBps, tx: txBps }].slice(-120)
     }
     this.queueEmit()
   }

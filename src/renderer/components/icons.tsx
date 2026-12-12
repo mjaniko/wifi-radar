@@ -54,14 +54,3 @@ export const TabIcons = {
   survey: tabIcon(<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />)
 }
 
-export function Sparkline({ values, color, width = 100, height = 26 }: { values: number[]; color: string; width?: number; height?: number }) {
-  if (values.length < 2) return <svg width={width} height={height} aria-hidden />
-  const lo = Math.min(...values) - 2
-  const hi = Math.max(...values) + 2
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * width).toFixed(1)},${(height - ((v - lo) / (hi - lo)) * height).toFixed(1)}`)
-  return (
-    <svg width={width} height={height} aria-hidden>
-      <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
-    </svg>
-  )
-}

@@ -109,6 +109,8 @@ describe('DeviceTracker without a neighbour table', () => {
     await tracker.sweep(ctx)
     const ids = tracker.list().map((d) => d.id).sort()
     expect(ids).toEqual(['ip:192.168.100.1', 'ip:192.168.100.15', 'ip:192.168.100.40'])
+    await tracker.sweep({ ...ctx, ownMac: 'c2:82:a1:9a:22:9e' })
+    expect(tracker.list().find((d) => d.role === 'this-mac')).toMatchObject({ id: 'c2:82:a1:9a:22:9e', mac: 'c2:82:a1:9a:22:9e' })
     expect(tracker.list().find((d) => d.ip === '192.168.100.1')).toMatchObject({ role: 'router', mac: null, presence: 'online' })
 
     tracker.rename('ip:192.168.100.40', 'Tablet')

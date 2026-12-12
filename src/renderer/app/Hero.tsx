@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { AppState } from '../../shared/types'
 import { Hint } from '../components/Hint'
-import { Sparkline, WifiIcon } from '../components/icons'
+import { AreaChart } from '../components/AreaChart'
+import { WifiIcon } from '../components/icons'
 import { COLORS, dbm, duration } from '../lib/format'
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -109,7 +110,7 @@ export function Hero({ state, now }: { state: AppState; now: number }) {
           <div className="big g">
             {dbm(c.rssi)}
             <em>dBm</em>
-            <Sparkline values={values} color={COLORS.ok} />
+            <AreaChart values={values} color={COLORS.ok} width={120} height={30} label="Signal over the last few minutes" />
           </div>
           <small>{steadiness(values, now, recent[0]?.at)}</small>
         </div>

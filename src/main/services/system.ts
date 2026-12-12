@@ -82,3 +82,8 @@ export async function lookupHostname(ip: string): Promise<string | null> {
   const lookup = dns.lookupService(ip, 80).then((r) => r.hostname, () => null)
   return Promise.race([lookup, timeout])
 }
+
+export function readMac(iface: string): string | null {
+  const mac = networkInterfaces()[iface]?.find((a) => a.family === 'IPv4' && !a.internal)?.mac
+  return mac && mac !== '00:00:00:00:00:00' ? mac.toLowerCase() : null
+}

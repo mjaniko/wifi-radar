@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import type { AppState } from '../../../shared/types'
-import { dayTime } from '../../lib/format'
+import { AreaChart } from '../../components/AreaChart'
+import { dayTime, rate } from '../../lib/format'
 import { SignalChart } from './SignalChart'
 
 const HOUR = 3_600_000
+
+function bytes(n: number): string {
+  if (n < 1e3) return `${n} B`
+  if (n < 1e6) return `${(n / 1e3).toFixed(1)} KB`
+  if (n < 1e9) return `${(n / 1e6).toFixed(1)} MB`
+  return `${(n / 1e9).toFixed(2)} GB`
+}
 
 export function MonitoringTab({ state, now }: { state: AppState; now: number }) {
   const [warningsOnly, setWarningsOnly] = useState(false)
@@ -22,6 +30,25 @@ export function MonitoringTab({ state, now }: { state: AppState; now: number }) 
         <span><b>{drops}</b>Drops in the last hour</span>
         <span><b>{roams}</b>Roams today</span>
       </div>
+      <div className="tput">
+        <div className="tcard down">
+          <h4>Download</h4>
+          <div className="trow">
+            <span>{bytes(state.throughput.sessionRx)}</span>
+            <span>{rate(state.throughput.rxBps)}</span>
+          </div>
+          <AreaChart values={state.throughput.history.map((s) => s.rx)} min={0} color="#7c8cff" height={80} marker="diamond" label="Download speed over the last two minutes" />
+        </div>
+        <div className="tcard up">
+          <h4>Upload</h4>
+          <div className="trow">
+            <span>{bytes(state.throughput.sessionTx)}</span>
+            <span>{rate(state.throughput.txBps)}</span>
+          </div>
+          <AreaChart values={state.throughput.history.map((s) => s.tx)} min={0} color="#f87171" height={80} marker="diamond" label="Upload speed over the last two minutes" />
+        </div>
+      </div>
+      <p className="note" style={{ marginTop: -4 }}>Totals since Wi-Fi Radar started · charts show the last 2 minutes.</p>
       <div className="ph">
         <h3>Signal, last 30 minutes</h3>
         <span>{name} · dashed line is −70 dBm, where calls start to suffer</span>

@@ -46,16 +46,44 @@ function draw(cv: HTMLCanvasElement, samples: SignalSample[], now: number) {
   ctx.fillText('now', W - 6, H - 4)
 
   const pts = samples.filter((s) => s.at >= now - WINDOW_MS)
-  ctx.strokeStyle = '#60a5fa'
-  ctx.lineWidth = 1.8
-  ctx.beginPath()
+  // Split into runs so sleep/disconnect gaps show as gaps, not a false slope.
+  const runs: SignalSample[][] = []
   pts.forEach((s, i) => {
     const prev = pts[i - 1]
-    // Break the line across gaps (sleep, disconnect) instead of drawing a false slope.
-    if (!prev || s.at - prev.at > GAP_MS) ctx.moveTo(x(s.at), y(s.rssi))
-    else ctx.lineTo(x(s.at), y(s.rssi))
+    if (!prev || s.at - prev.at > GAP_MS) runs.push([s])
+    else runs[runs.length - 1]!.push(s)
   })
-  ctx.stroke()
+  const base = H - 22
+  const grad = ctx.createLinearGradient(0, 8, 0, base)
+  grad.addColorStop(0, 'rgba(96,165,250,0.42)')
+  grad.addColorStop(1, 'rgba(96,165,250,0.02)')
+  for (const run of runs) {
+    if (run.length < 2) continue
+    ctx.beginPath()
+    run.forEach((s, i) => (i ? ctx.lineTo(x(s.at), y(s.rssi)) : ctx.moveTo(x(s.at), y(s.rssi))))
+    ctx.lineTo(x(run[run.length - 1]!.at), base)
+    ctx.lineTo(x(run[0]!.at), base)
+    ctx.closePath()
+    ctx.fillStyle = grad
+    ctx.fill()
+    ctx.beginPath()
+    run.forEach((s, i) => (i ? ctx.lineTo(x(s.at), y(s.rssi)) : ctx.moveTo(x(s.at), y(s.rssi))))
+    ctx.strokeStyle = '#60a5fa'
+    ctx.lineWidth = 1.8
+    ctx.lineJoin = 'round'
+    ctx.stroke()
+  }
+  const last = pts[pts.length - 1]
+  if (last) {
+    ctx.fillStyle = 'rgba(96,165,250,0.25)'
+    ctx.beginPath()
+    ctx.arc(x(last.at), y(last.rssi), 6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#60a5fa'
+    ctx.beginPath()
+    ctx.arc(x(last.at), y(last.rssi), 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
 }
 
 export function SignalChart({ samples, now }: { samples: SignalSample[]; now: number }) {

@@ -88,6 +88,8 @@ export interface SweepContext {
   ip: string | null
   netmask: string | null
   router: string | null
+  /** This Mac's own hardware address, which never needs the neighbour table. */
+  ownMac?: string | null
   /** BSSIDs seen in Wi-Fi scans, to recognise access points on the wired side. */
   bssids: ReadonlySet<string>
 }
@@ -130,7 +132,7 @@ export class DeviceTracker {
     const arp = parseArp(await this.sys.readArp(), ctx.iface)
     this.stats = { checked: hosts.length, answered: replied.size, arpEntries: arp.length }
     // macOS can hide the neighbour table from an app; then devices are known by IP alone.
-    const entries: { ip: string; mac: string | null }[] = arp.length ? arp : [...replied, ctx.ip].map((ip) => ({ ip, mac: null }))
+    const entries: { ip: string; mac: string | null }[] = arp.length ? arp : [...replied, ctx.ip].map((ip) => ({ ip, mac: ip === ctx.ip ? (ctx.ownMac ?? null) : null }))
     for (const { ip, mac } of entries) {
       const id = mac ?? `ip:${ip}`
       const byIp = mac ? this.devices.get(`ip:${ip}`) : undefined
