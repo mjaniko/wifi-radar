@@ -48,6 +48,7 @@ function Row({ d, now, baselineAt }: { d: Device; now: number; baselineAt: numbe
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   // Devices from the very first discovery aren't new to the network, only to the app.
+  // Devices from the very first discovery aren't new to the network, only to the app.
   const isNew = now - d.firstSeen < DAY && d.firstSeen > baselineAt + 60_000 && d.role === null
   const save = () => {
     void window.wifi.renameDevice(d.mac, draft)
@@ -78,7 +79,7 @@ function Row({ d, now, baselineAt }: { d: Device; now: number; baselineAt: numbe
             {isNew && <span className="tag new">New</span>}
           </b>
         )}
-        <small>{subtitle(d) || ' '}</small>
+        {subtitle(d) && <small>{subtitle(d)}</small>}
       </div>
       <span className="mono">{d.ip}</span>
       <span className="mono mute">{d.mac}</span>
@@ -117,6 +118,7 @@ export function DevicesTab({ state, now }: { state: AppState; now: number }) {
   const offline = devices.length - here.length
   const shown = showOffline ? devices : here
   const firstScan = deviceScan.lastAt === null
+  const baselineAt = devices.reduce((m, d) => Math.min(m, d.firstSeen), Infinity)
 
   return (
     <div className="devices">
@@ -157,7 +159,7 @@ export function DevicesTab({ state, now }: { state: AppState; now: number }) {
             <span />
           </li>
           {shown.map((d) => (
-            <Row key={d.mac} d={d} now={now} />
+            <Row key={d.mac} d={d} now={now} baselineAt={baselineAt} />
           ))}
         </ul>
       )}
