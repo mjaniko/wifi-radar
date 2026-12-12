@@ -9,6 +9,8 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let client = CWWiFiClient.shared()
 let location = LocationGate()
 let work = DispatchQueue(label: "wifi-scanner.work")
+// Scans block for seconds; keep them off the queue that answers the 1 s connection poll.
+let scanQueue = DispatchQueue(label: "wifi-scanner.scan")
 let out = DispatchQueue(label: "wifi-scanner.out")
 
 func emit(_ object: [String: Any]) {
@@ -64,7 +66,7 @@ Thread.detachNewThread {
               let msg = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let id = msg["id"], let cmd = msg["cmd"] as? String
         else { continue }
-        work.async {
+        (cmd == "scan" ? scanQueue : work).async {
             do { emit(["id": id, "ok": true, "data": try handle(cmd)]) }
             catch { emit(["id": id, "ok": false, "error": "\(error)"]) }
         }

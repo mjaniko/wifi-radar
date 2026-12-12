@@ -90,6 +90,7 @@ export class Engine extends EventEmitter {
   private lastSignalAt = 0
   private lastSignalPersistAt = 0
   private emitQueued = false
+  private errorFrom: string | null = null
 
   constructor(opts: EngineOptions) {
     super()
@@ -132,7 +133,7 @@ export class Engine extends EventEmitter {
       if (name === 'location' && typeof payload.status === 'string') this.setLocation(payload.status as LocationAuth)
       if (name === 'ready') void this.onReady()
     })
-    this.src.on('error', (err: Error) => this.setError(err.message))
+    this.src.on('error', (err: Error) => this.setError(err.message, 'helper'))
     this.src.start()
     this.every(1000, 'conn', () => this.pollConnection())
     this.every(1000, 'tput', () => this.pollThroughput())
@@ -223,8 +224,9 @@ export class Engine extends EventEmitter {
     this.busy.add(key)
     try {
       await fn()
+      if (this.errorFrom === key) this.setError(null, null)
     } catch (err) {
-      this.setError((err as Error).message)
+      this.setError((err as Error).message, key)
     } finally {
       this.busy.delete(key)
     }
@@ -235,7 +237,6 @@ export class Engine extends EventEmitter {
     const now = this.now()
     this.tracker.update(raw, now)
     this.state.lastScanAt = now
-    this.state.error = null
     this.refreshNetworks()
     this.addEvents(this.detector.onScan(this.state.networks, now))
     this.queueEmit()
@@ -346,8 +347,9 @@ export class Engine extends EventEmitter {
     this.queueEmit()
   }
 
-  private setError(message: string): void {
+  private setError(message: string | null, from: string | null): void {
     this.state.error = message
+    this.errorFrom = from
     this.queueEmit()
   }
 

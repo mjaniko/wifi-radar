@@ -67,7 +67,7 @@ export function NetworkList({ networks, selected, onSelect, namesVisible }: Prop
                 {connected ? <span className="tag c">Connected</span> : n.status === 'saved' ? <span className="tag">Saved</span> : null}
                 {n.security.unsecured && <span className="tag o">{n.security.label}</span>}
                 <small>
-                  {n.band} GHz · CH {n.channel}
+                  {name.hidden && !namesVisible ? 'Name hidden by macOS' : `${n.band} GHz · CH ${n.channel}`}
                   {n.security.unsecured ? '' : ` · ${n.security.label}`}
                 </small>
               </span>

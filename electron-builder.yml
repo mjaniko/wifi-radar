@@ -1,0 +1,26 @@
+appId: app.wifiradar
+productName: Wi-Fi Radar
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/bin/wifi-scanner
+    to: bin/wifi-scanner
+  - from: resources/icons
+    to: icons
+asar: true
+mac:
+  category: public.app-category.utilities
+  target:
+    - target: dir
+    - target: dmg
+  # "-" signs ad hoc: enough to run on Apple Silicon and for macOS to remember the Location grant.
+  identity: "-"
+  hardenedRuntime: false
+  extendInfo:
+    NSLocationUsageDescription: Wi-Fi Radar needs Location Services to read the names of nearby Wi-Fi networks.
+    NSLocationWhenInUseUsageDescription: Wi-Fi Radar needs Location Services to read the names of nearby Wi-Fi networks.
+dmg:
+  title: Wi-Fi Radar
