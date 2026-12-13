@@ -139,9 +139,10 @@ void app.whenReady().then(() => {
     const tab = process.env.WIFI_RADAR_SCREENSHOT_TAB
     if (tab) win.webContents.once('did-finish-load', () => void win.webContents.executeJavaScript(`setTimeout(() => document.getElementById(${JSON.stringify('tab-' + tab)})?.click(), 500)`))
     const js = process.env.WIFI_RADAR_SCREENSHOT_JS
-    if (js) win.webContents.once('did-finish-load', () => setTimeout(() => void win.webContents.executeJavaScript(js), 4000))
     setTimeout(async () => {
-      writeFileSync(shot, (await target.webContents.capturePage()).toPNG())
+      // Run right before the capture, and skip it if the script stalls, so redactions can't be missed.
+      const ran = js ? await Promise.race([target.webContents.executeJavaScript(js).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 5000))]) : true
+      if (ran) writeFileSync(shot, (await target.webContents.capturePage()).toPNG())
       app.quit()
     }, Number(process.env.WIFI_RADAR_SCREENSHOT_DELAY ?? 7000))
   }

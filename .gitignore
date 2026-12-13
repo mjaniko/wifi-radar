@@ -1,7 +1,7 @@
-node_modules/
+node_modules
 out/
 dist/
 .worktrees/
 native/wifi-scanner/.build/
 .DS_Store
-resources/bin/
+resources/bin

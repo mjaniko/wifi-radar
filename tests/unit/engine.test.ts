@@ -86,3 +86,23 @@ describe('engine helpers', () => {
     expect(toConnection({ ...base, channel: 36, band: '5', rssi: -60, noise: 0 }, 0)).toMatchObject({ snr: 35, quality: 'Good' })
   })
 })
+
+describe('Location status', () => {
+  it('counts as authorized once scans return BSSIDs, whatever the scanner reports', async () => {
+    class StaleAuth extends MockSource {
+      async request<T>(cmd: string, timeoutMs?: number, args?: Record<string, unknown>): Promise<T> {
+        if (cmd === 'auth' || cmd === 'request-auth') return 'notDetermined' as T
+        return super.request<T>(cmd, timeoutMs, args)
+      }
+    }
+    const dataDir = mkdtempSync(join(tmpdir(), 'wifi-radar-'))
+    dirs.push(dataDir)
+    const source = new StaleAuth()
+    source.emit = () => true
+    const engine = new Engine({ source, system: mockSystem(), dataDir })
+    engine.start()
+    const s = await waitFor(engine, (s) => s.networks.length > 0)
+    engine.stop()
+    expect(s.location).toBe('authorized')
+  })
+})

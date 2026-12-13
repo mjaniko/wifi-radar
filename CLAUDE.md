@@ -55,3 +55,6 @@ npx electron-vite build && npx electron-builder --mac dir   # dist/mac-arm64/Wi-
 
 Screenshots for visual checks: `WIFI_RADAR_SCREENSHOT=<png>` with `_TAB=<tab>`,
 `_PAGE=menubar`, `_DELAY=<ms>` and `_JS=<script>`. The app captures the window and quits.
+`_JS` runs just before the capture, and the capture is skipped if the script doesn't finish
+within 5 s. Use it to mask the public IP before any screenshot leaves the machine, and use
+`setTimeout` rather than `requestAnimationFrame`, which never fires in a hidden window.

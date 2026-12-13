@@ -329,6 +329,8 @@ export class Engine extends EventEmitter {
     const now = this.now()
     if (kind === 'scan') this.lastFullScanAt = now
     this.tracker.update(raw, now)
+    // CoreLocation can report notDetermined to a fresh scanner that already has access; BSSIDs prove it.
+    if (raw.some((n) => n.bssid)) this.state.location = 'authorized'
     this.state.lastScanAt = now
     this.refreshNetworks()
     this.addEvents(this.detector.onScan(this.state.networks, now))
